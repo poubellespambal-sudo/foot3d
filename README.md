@@ -41,11 +41,11 @@ Each phase ends with a concrete result you can see.
 **Done when:** the repo is online and the first commit is pushed.
 
 ### Phase 1 — 3D replay engine (manual input)
-- [ ] Pitch to scale (105 × 68 m) in three.js
-- [ ] Players and ball loaded from a `replay.json` file (format below)
-- [ ] Smooth movement between keyframes (interpolation)
-- [ ] Camera presets: broadcast view, top view, goalkeeper view, follow-the-ball
-- [ ] Annotations: arrows, highlighted zones, passing lanes, freeze-frame, slow motion
+- [x] Pitch to scale (105 × 68 m) in three.js, in a night stadium (shadows, stands, floodlights)
+- [x] Players and ball loaded from a `replay.json` file (format below), with running animation
+- [x] Smooth movement between keyframes (Catmull-Rom interpolation)
+- [x] Camera presets: broadcast view, top view, goalkeeper view, follow-the-ball
+- [x] Annotations: arrows, highlighted zones, passing lanes, freeze-frame, slow motion
 - [ ] Export as a vertical 1080×1920 video
 
 **Done when:** a hand-written 10-second action plays in 3D and exports as a video.
@@ -128,6 +128,22 @@ Coordinates are in metres. The origin is the bottom-left corner of the pitch: `x
   ]
 }
 ```
+
+### Annotation types
+
+Every annotation has a `type`. Times (`start`, `end`, `t`) are in replay seconds; positions are pitch metres.
+
+| type | fields | what it shows |
+|---|---|---|
+| `arrow` | `from`, `to`, `start`, `end`, optional `style` (`"pass"` solid yellow, `"run"` dashed white), `curve` (0 = straight, ±0.2 = bent), `color` | an arrow that grows on the grass |
+| `highlight` | `player`, `start`, `end`, optional `label`, `color` | a pulsing ring under a player, with a label above the head |
+| `zone` | `shape: "circle"` + `center`, `radius`, or `shape: "polygon"` + `points`; `start`, `end`, optional `label`, `color` | a highlighted area |
+| `lane` | `from` and `to` (player ids), `start`, `end` | a dashed passing lane that follows both players |
+| `text` | `text`, `start`, `end` | a caption at the bottom of the screen |
+| `freeze` | `t`, `duration` (real seconds) | playback stops at `t` (freeze-frame) |
+| `slowmo` | `start`, `end`, `rate` (0.4 = 40 % speed) | slow motion |
+
+Optional team fields: `shorts`, `keeper` (goalkeeper shirt colour).
 
 ---
 

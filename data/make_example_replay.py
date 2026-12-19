@@ -116,16 +116,30 @@ def main():
             "away": {"name": "Rouges", "color": "#dc2626"},
         },
         "frames": frames,
+        # Annotations tell the story of the action. Times are in replay seconds.
         "annotations": [
-            {"type": "arrow", "from": [38.6, 29.6], "to": [65.9, 57.0], "start": 2.0, "end": 3.8},
-            {"type": "arrow", "from": [56.0, 32.0], "to": [89.0, 37.0], "start": 3.8, "end": 6.4},
+            # 1. H4 wins the ball back
+            {"type": "text", "text": "H4 récupère le ballon", "start": 0.4, "end": 1.9},
+            {"type": "highlight", "player": "H4", "label": "Récupération", "start": 0.4, "end": 1.9},
+            # 2. The switch of play to H11, frozen at the moment of the pass
+            {"type": "text", "text": "Le renversement vers l'espace libre", "start": 2.0, "end": 3.8},
+            {"type": "zone", "shape": "circle", "center": [66, 56], "radius": 7, "label": "Espace libre", "start": 1.8, "end": 3.8},
+            {"type": "lane", "from": "H8", "to": "H11", "start": 1.6, "end": 2.6},
+            {"type": "freeze", "t": 2.2, "duration": 1.6},
+            {"type": "arrow", "style": "pass", "from": [38.6, 29.6], "to": [65.9, 57.0], "curve": -0.12, "start": 1.8, "end": 3.8},
+            # 3. H11 carries, H9 attacks the space, low cross and first-time finish
+            {"type": "arrow", "style": "run", "from": [56.0, 32.0], "to": [89.0, 37.0], "start": 3.6, "end": 6.4},
+            {"type": "arrow", "style": "run", "from": [65.9, 57.0], "to": [84.0, 50.4], "curve": 0.1, "start": 3.6, "end": 5.9},
+            {"type": "text", "text": "Appel de H9, frappe en une touche", "start": 4.2, "end": 7.6},
+            {"type": "highlight", "player": "H9", "label": "Finition", "start": 5.4, "end": 7.6},
+            {"type": "slowmo", "start": 5.6, "end": 7.2, "rate": 0.4},
         ],
     }
     # One frame per line keeps the file readable and diff-friendly.
     body = ",\n    ".join(json.dumps(f, separators=(",", ":")) for f in frames)
     head = json.dumps({k: v for k, v in replay.items() if k not in ("frames", "annotations")}, ensure_ascii=False)[:-1]
-    ann = json.dumps(replay["annotations"])
-    print(head + ',\n  "frames": [\n    ' + body + '\n  ],\n  "annotations": ' + ann + "\n}")
+    ann = ",\n    ".join(json.dumps(a, ensure_ascii=False) for a in replay["annotations"])
+    print(head + ',\n  "frames": [\n    ' + body + '\n  ],\n  "annotations": [\n    ' + ann + "\n  ]\n}")
 
 
 if __name__ == "__main__":

@@ -4,64 +4,71 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>foot3d — prototype du replay 3D</title>
-<meta name="claude:search" content="Prototype d'un moteur de replay de football en 3D : un terrain à l'échelle avec 22 joueurs et un ballon qui rejouent une contre-attaque inventée. On lance ou met en pause l'action, on la fait défiler avec une barre de temps, on change la vitesse et on passe entre une vue télé, une vue du dessus et une vue du gardien. Ressemble à une palette tactique 3D ou à un replay de jeu vidéo de foot.">
+<meta name="claude:search" content="Moteur de replay de football en 3D, de nuit dans un stade : 22 joueurs animés qui courent et un ballon qui roule rejouent une contre-attaque inventée, avec flèches de course et de passe, zones, joueurs surlignés, sous-titres, arrêt sur image et ralenti. On lance l'action, on la fait défiler, on change de caméra (télé, suivi du ballon, dessus, gardien) et on passe en format vertical 9:16. Ressemble à une palette tactique de télé ou à un replay de jeu vidéo de foot.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#eef2ec,#0c1d14);--panel:light-dark(#ffffff,#12291c);--ink:light-dark(#0c1d14,#eef3ee);--mute:light-dark(#4a5d50,#9fb5a6);--line:light-dark(#cfd9d1,#244233);--on:light-dark(#0c1d14,#ffffff);--onink:light-dark(#ffffff,#0c1d14);--home:#1f4ed8;--away:#dc2626}
+:root{color-scheme:light dark;--bg:light-dark(#eef1f3,#090d12);--panel:light-dark(#ffffff,#121821);--ink:light-dark(#0b1016,#eef2f6);--mute:light-dark(#4b5563,#9aa6b4);--line:light-dark(#d5dbe1,#26303c);--on:light-dark(#0b1016,#ffffff);--onink:light-dark(#ffffff,#0b1016);--acc:#ffd60a;--home:#1f4ed8;--away:#dc2626}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 header{max-width:1240px;margin:0 auto;padding:18px 16px 10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;justify-content:space-between}
-h1{font:700 clamp(32px,5vw,48px)/1.05 "Barlow Condensed",Inter,sans-serif;margin:0}
+h1{font:800 clamp(32px,5vw,48px)/1.05 "Barlow Condensed",Inter,sans-serif;margin:0}
 header p{margin:0;color:var(--mute);font-size:15px}
 main{max-width:1240px;margin:0 auto;padding:0 16px 32px}
-#stage{position:relative;height:min(64vh,640px);min-height:320px;border-radius:14px;overflow:hidden;background:#08140d}
+#stage{position:relative;height:min(66vh,660px);min-height:320px;border-radius:14px;overflow:hidden;background:#05080f;margin-inline:auto}
+#stage.vert{height:auto;aspect-ratio:9/16;width:min(100%,calc(min(80vh,820px)*9/16))}
 #stage canvas{display:block;width:100%;height:100%}
-#score{position:absolute;left:12px;top:12px;display:flex;align-items:center;gap:8px;background:rgba(8,20,13,.78);color:#fff;border-radius:8px;padding:6px 10px;font:600 15px/1 Inter,sans-serif}
-#score i{width:10px;height:10px;border-radius:50%;display:inline-block}
-#score b{font:700 20px/1 "Barlow Condensed",sans-serif;padding:0 4px}
-#clock{position:absolute;right:12px;top:12px;background:rgba(8,20,13,.78);color:#fff;border-radius:8px;padding:6px 10px;font:600 15px/1 Inter,sans-serif;font-variant-numeric:tabular-nums}
-#goal{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font:700 clamp(56px,12vw,120px)/1 "Barlow Condensed",sans-serif;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.6);opacity:0;transition:opacity .25s}
-#goal.show{opacity:1}
-#loading{position:absolute;inset:0;display:grid;place-items:center;color:#cfe3d5}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.35))}
+.hud{position:absolute;z-index:2;color:#fff;font-family:Inter,sans-serif}
+#bug{left:12px;top:12px;display:flex;align-items:stretch;border-radius:6px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.4);font:700 17px/1 "Barlow Condensed",sans-serif;letter-spacing:.02em}
+#bug span{display:flex;align-items:center;gap:7px;padding:7px 10px;background:rgba(10,14,20,.86)}
+#bug i{width:4px;align-self:stretch;margin:-7px 0}
+#bug b{background:#fff;color:#0b1016;padding:7px 10px;font-size:19px;display:flex;align-items:center;font-variant-numeric:tabular-nums}
+#clock{right:12px;top:12px;background:rgba(10,14,20,.86);border-radius:6px;padding:7px 10px;font:700 17px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+#badge{left:50%;top:12px;transform:translateX(-50%);background:var(--acc);color:#0b1016;border-radius:6px;padding:6px 10px;font:800 16px/1 "Barlow Condensed",sans-serif;letter-spacing:.03em;opacity:0;transition:opacity .2s}
+#badge.show{opacity:1}
+#cap{left:50%;bottom:6%;transform:translate(-50%,8px);width:max-content;max-width:88%;text-align:center;background:rgba(10,14,20,.88);border-left:5px solid var(--acc);padding:10px 16px;border-radius:6px;font:800 clamp(20px,3.4vw,32px)/1.1 "Barlow Condensed",sans-serif;opacity:0;transition:opacity .25s,transform .25s}
+#cap.show{opacity:1;transform:translate(-50%,0)}
+#goal{inset:0;display:grid;place-items:center;pointer-events:none;font:800 clamp(64px,14vw,150px)/1 "Barlow Condensed",sans-serif;text-shadow:0 6px 40px rgba(0,0,0,.7);opacity:0;transform:scale(.8);transition:opacity .25s,transform .35s cubic-bezier(.2,1.6,.4,1)}
+#goal.show{opacity:1;transform:scale(1)}
+#loading{inset:0;display:grid;place-items:center;color:#cfd8e3}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
-button,select{font:600 15px/1 Inter,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:0 14px;cursor:pointer}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--home);outline-offset:2px}
-#play{background:var(--on);color:var(--onink);border-color:var(--on);min-width:112px}
+button,select,.file{font:600 15px/1 Inter,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:0 14px;cursor:pointer;display:inline-flex;align-items:center}
+button:focus-visible,select:focus-visible,input:focus-visible,.file:focus-within{outline:3px solid var(--home);outline-offset:2px}
+#play{background:var(--on);color:var(--onink);border-color:var(--on);min-width:112px;justify-content:center}
 .seg{display:flex;gap:4px;flex-wrap:wrap}
-.seg button[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on)}
+button[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on)}
 #time{flex:1 1 220px;accent-color:var(--home);height:44px}
 label{color:var(--mute);font-size:14px;display:flex;align-items:center;gap:8px}
 select{font-size:16px;padding:0 10px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+#err{color:#dc2626;font-size:14px;margin:6px 2px 0}
 .keys{color:var(--mute);font-size:13px;margin:8px 2px 0}
 details{margin-top:20px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 summary{cursor:pointer;font-weight:600;min-height:28px}
 pre{overflow:auto;max-height:340px;font:13px/1.45 ui-monospace,Menlo,monospace;margin:10px 0 0}
-@media(prefers-reduced-motion:reduce){#goal{transition:none}}
+@media(prefers-reduced-motion:reduce){#goal,#cap,#badge{transition:none}}
 </style>
 </head>
 <body>
 <header>
-  <h1>Contre-attaque en 3D</h1>
-  <p>Prototype du moteur foot3d, phase 1. Action inventée pour tester le moteur.</p>
+  <h1 id="title">Contre-attaque en 3D</h1>
+  <p>Moteur foot3d, phase 1. Action inventée pour tester le moteur.</p>
 </header>
 <main>
   <div id="stage" aria-label="Replay 3D de l'action">
-    <div id="loading">Chargement de la scène 3D…</div>
-    <div id="score"><i style="background:var(--home)"></i><span id="hname">Bleus</span><b id="sc">0 – 0</b><span id="aname">Rouges</span><i style="background:var(--away)"></i></div>
-    <div id="clock">0,0 s</div>
-    <div id="goal">But !</div>
+    <div id="loading" class="hud">Chargement de la scène 3D…</div>
+    <div id="bug" class="hud"><span><i id="hcol"></i><span id="hname" style="padding:0;background:none">Bleus</span></span><b id="sc">0 – 0</b><span><span id="aname" style="padding:0;background:none">Rouges</span><i id="acol"></i></span></div>
+    <div id="clock" class="hud">0,0 s</div>
+    <div id="badge" class="hud"></div>
+    <div id="cap" class="hud"></div>
+    <div id="goal" class="hud">BUT !</div>
   </div>
 
   <div class="bar">
     <button id="play" type="button">▶ Lecture</button>
     <input id="time" type="range" min="0" max="9" step="0.01" value="0" aria-label="Position dans l'action">
-    <div class="seg" role="group" aria-label="Caméra">
-      <button type="button" data-cam="tv" aria-pressed="true">Vue télé</button>
-      <button type="button" data-cam="top" aria-pressed="false">Vue du dessus</button>
-      <button type="button" data-cam="gk" aria-pressed="false">Vue du gardien</button>
-    </div>
     <label>Vitesse
       <select id="speed">
         <option value="1">1×</option>
@@ -70,18 +77,33 @@ pre{overflow:auto;max-height:340px;font:13px/1.45 ui-monospace,Menlo,monospace;m
       </select>
     </label>
   </div>
-  <p class="keys">Clavier : Espace pour lecture/pause, touches 1, 2 et 3 pour les caméras.</p>
+  <div class="bar">
+    <div class="seg" role="group" aria-label="Caméra">
+      <button type="button" data-cam="tv" aria-pressed="true">Vue télé</button>
+      <button type="button" data-cam="follow" aria-pressed="false">Suivi du ballon</button>
+      <button type="button" data-cam="top" aria-pressed="false">Vue du dessus</button>
+      <button type="button" data-cam="gk" aria-pressed="false">Vue du gardien</button>
+    </div>
+    <div class="seg" role="group" aria-label="Affichage">
+      <button type="button" id="tAnn" aria-pressed="true">Annotations</button>
+      <button type="button" id="tNum" aria-pressed="true">Numéros</button>
+      <button type="button" id="tVert" aria-pressed="false">Format 9:16</button>
+    </div>
+    <label class="file">Ouvrir un replay.json<input id="file" type="file" accept=".json,application/json"></label>
+  </div>
+  <p id="err" role="alert"></p>
+  <p class="keys">Clavier : Espace pour lecture/pause, 1 à 4 pour les caméras, A pour les annotations, V pour le format vertical.</p>
 
   <details>
-    <summary>Voir le replay.json intégré à la page</summary>
+    <summary>Voir le replay.json chargé</summary>
     <pre id="src"></pre>
   </details>
 </main>
 
 <!-- ============================================================
      1. DATA — the replay, in the README format.
-     The engine only reads this block: swap it for another replay.json
-     and the same code replays another action.
+     The engine only reads this block (or a file opened with the button):
+     swap it for another replay.json and the same code replays another action.
      ============================================================ -->
 <script type="application/json" id="replay">
 {"meta": {"title": "Contre-attaque express (action inventée)", "fps": 25, "pitch": {"length": 105, "width": 68}}, "teams": {"home": {"name": "Bleus", "color": "#1f4ed8"}, "away": {"name": "Rouges", "color": "#dc2626"}},
@@ -133,24 +155,121 @@ pre{overflow:auto;max-height:340px;font:13px/1.45 ui-monospace,Menlo,monospace;m
     {"t":8.8,"ball":[106.5,31.4,0.0],"players":[{"id":"H1","team":"home","x":13.83,"y":34.0},{"id":"H2","team":"home","x":45.73,"y":14.93},{"id":"H3","team":"home","x":49.73,"y":52.13},{"id":"H4","team":"home","x":43.73,"y":36.07},{"id":"H5","team":"home","x":37.57,"y":30.94},{"id":"H6","team":"home","x":62.62,"y":34.0},{"id":"H8","team":"home","x":69.38,"y":32.92},{"id":"H10","team":"home","x":92.0,"y":29.44},{"id":"H7","team":"home","x":95.22,"y":20.11},{"id":"H9","team":"home","x":96.45,"y":19.7},{"id":"H11","team":"home","x":94.3,"y":26.2},{"id":"A1","team":"away","x":104.38,"y":32.42},{"id":"A2","team":"away","x":88.7,"y":42.4},{"id":"A3","team":"away","x":85.78,"y":27.78},{"id":"A4","team":"away","x":91.8,"y":34.1},{"id":"A5","team":"away","x":89.8,"y":40.1},{"id":"A6","team":"away","x":76.46,"y":37.0},{"id":"A8","team":"away","x":62.62,"y":45.08},{"id":"A10","team":"away","x":53.69,"y":40.0},{"id":"A7","team":"away","x":55.69,"y":55.08},{"id":"A11","team":"away","x":54.62,"y":20.92},{"id":"A9","team":"away","x":49.69,"y":32.0}]},
     {"t":9.0,"ball":[106.5,31.4,0.0],"players":[{"id":"H1","team":"home","x":14.0,"y":34.0},{"id":"H2","team":"home","x":46.0,"y":15.0},{"id":"H3","team":"home","x":50.0,"y":52.0},{"id":"H4","team":"home","x":44.0,"y":36.0},{"id":"H5","team":"home","x":38.0,"y":31.0},{"id":"H6","team":"home","x":63.0,"y":34.0},{"id":"H8","team":"home","x":70.0,"y":33.0},{"id":"H10","team":"home","x":93.0,"y":28.0},{"id":"H7","team":"home","x":96.0,"y":20.0},{"id":"H9","team":"home","x":97.0,"y":18.0},{"id":"H11","team":"home","x":95.0,"y":24.0},{"id":"A1","team":"away","x":104.4,"y":32.4},{"id":"A2","team":"away","x":89.0,"y":42.0},{"id":"A3","team":"away","x":86.0,"y":28.0},{"id":"A4","team":"away","x":92.0,"y":34.0},{"id":"A5","team":"away","x":90.0,"y":40.0},{"id":"A6","team":"away","x":77.0,"y":37.0},{"id":"A8","team":"away","x":63.0,"y":45.0},{"id":"A10","team":"away","x":54.0,"y":40.0},{"id":"A7","team":"away","x":56.0,"y":55.0},{"id":"A11","team":"away","x":55.0,"y":21.0},{"id":"A9","team":"away","x":50.0,"y":32.0}]}
   ],
-  "annotations": [{"type": "arrow", "from": [38.6, 29.6], "to": [65.9, 57.0], "start": 2.0, "end": 3.8}, {"type": "arrow", "from": [56.0, 32.0], "to": [89.0, 37.0], "start": 3.8, "end": 6.4}]
+  "annotations": [
+    {"type": "text", "text": "H4 récupère le ballon", "start": 0.4, "end": 1.9},
+    {"type": "highlight", "player": "H4", "label": "Récupération", "start": 0.4, "end": 1.9},
+    {"type": "text", "text": "Le renversement vers l'espace libre", "start": 2.0, "end": 3.8},
+    {"type": "zone", "shape": "circle", "center": [66, 56], "radius": 7, "label": "Espace libre", "start": 1.8, "end": 3.8},
+    {"type": "lane", "from": "H8", "to": "H11", "start": 1.6, "end": 2.6},
+    {"type": "freeze", "t": 2.2, "duration": 1.6},
+    {"type": "arrow", "style": "pass", "from": [38.6, 29.6], "to": [65.9, 57.0], "curve": -0.12, "start": 1.8, "end": 3.8},
+    {"type": "arrow", "style": "run", "from": [56.0, 32.0], "to": [89.0, 37.0], "start": 3.6, "end": 6.4},
+    {"type": "arrow", "style": "run", "from": [65.9, 57.0], "to": [84.0, 50.4], "curve": 0.1, "start": 3.6, "end": 5.9},
+    {"type": "text", "text": "Appel de H9, frappe en une touche", "start": 4.2, "end": 7.6},
+    {"type": "highlight", "player": "H9", "label": "Finition", "start": 5.4, "end": 7.6},
+    {"type": "slowmo", "start": 5.6, "end": 7.2, "rate": 0.4}
+  ]
 }
-
 </script>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
+const $ = id => document.getElementById(id);
+const stage = $('stage');
+const DEG = Math.PI / 180;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// The renderer outputs sRGB (what screens expect). three.js r128 does its
+// lighting maths in "linear" colour, so every CSS-style colour we type has to
+// be converted to linear first. C() does that.
+const C = hex => new THREE.Color(hex).convertSRGBToLinear();
+
+// A tiny seeded random generator: the crowd, the grass noise and the skin
+// tones come out the same every time the page loads.
+function rng(seed) {
+  return () => {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
 // ============================================================
-// 2. LOADING — parse the JSON and turn it into "tracks":
+// 2. RENDERER — created once. Tone mapping (ACES, like in films and games)
+//    and soft shadows are what make the scene look "lit" instead of flat.
+// ============================================================
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.prepend(renderer.domElement);
+const ANISO = renderer.capabilities.getMaxAnisotropy();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.3, 1500);
+
+// Draw on a 2D canvas, then use it as a texture.
+function canvasTex(w, h, draw, srgb = true) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  if (srgb) t.encoding = THREE.sRGBEncoding;
+  t.anisotropy = ANISO;
+  return t;
+}
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+
+// Textures that don't depend on the replay, made once.
+const glowTex = canvasTex(128, 128, (g, w) => {
+  const r = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.2, 'rgba(255,250,230,.6)');
+  r.addColorStop(1, 'rgba(255,250,230,0)');
+  g.fillStyle = r; g.fillRect(0, 0, w, w);
+});
+const blobTex = canvasTex(64, 64, (g, w) => {
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, 'rgba(0,0,0,.5)'); r.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = r; g.fillRect(0, 0, w, w);
+});
+// Dashes for runs and passing lanes: white half, transparent half, repeated.
+const dashTex = canvasTex(64, 8, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 36, 8); });
+dashTex.wrapS = THREE.RepeatWrapping;
+
+// A football: white sphere with the 12 black pentagons of a classic ball,
+// drawn on an equirectangular map (longitude across, latitude down).
+const ballTex = canvasTex(1024, 512, (g, w, h) => {
+  g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#16181c';
+  const phi = (1 + Math.sqrt(5)) / 2;
+  const verts = [];
+  for (const a of [-1, 1]) for (const b of [-phi, phi]) verts.push([0, a, b], [a, b, 0], [b, 0, a]);
+  for (const [x, y, z] of verts) {
+    const n = Math.hypot(x, y, z), lat = Math.asin(y / n), lon = Math.atan2(z, x);
+    for (const shift of [-2 * Math.PI, 0, 2 * Math.PI]) {
+      g.beginPath();
+      for (let k = 0; k < 5; k++) {
+        const a = k * 72 * DEG, r = 0.33;
+        const la = lat + r * Math.cos(a), lo = lon + shift + r * Math.sin(a) / Math.cos(lat);
+        const px = (lo + Math.PI) / (2 * Math.PI) * w, py = (Math.PI / 2 - la) / Math.PI * h;
+        k ? g.lineTo(px, py) : g.moveTo(px, py);
+      }
+      g.fill();
+    }
+  }
+});
+
+// ============================================================
+// 3. LOADING — parse the JSON and turn it into "tracks":
 //    one sorted list of samples per player, plus one for the ball.
 // ============================================================
-const replay = JSON.parse(document.getElementById('replay').textContent);
-const L = replay.meta.pitch.length;   // 105
-const W = replay.meta.pitch.width;    // 68
-
 function buildTracks(data) {
-  const players = new Map();          // id -> { team, samples: [{t, x, y}] }
+  const players = new Map();          // id -> { team, samples: [{t, x, y, d}] }
   const ball = [];                    // [{t, x, y, z}]
   for (const f of data.frames) {
     ball.push({ t: f.t, x: f.ball[0], y: f.ball[1], z: f.ball[2] || 0 });
@@ -161,142 +280,125 @@ function buildTracks(data) {
   }
   const byT = (a, b) => a.t - b.t;
   ball.sort(byT);
-  players.forEach(p => p.samples.sort(byT));
+  players.forEach(p => {
+    p.samples.sort(byT);
+    // d = distance run since the start. The running animation is driven by
+    // it, so legs move exactly as fast as the player travels (no "skating").
+    let d = 0;
+    p.samples.forEach((s, i) => {
+      if (i) d += Math.hypot(s.x - p.samples[i - 1].x, s.y - p.samples[i - 1].y);
+      s.d = d;
+    });
+  });
   const duration = data.frames.reduce((m, f) => Math.max(m, f.t), 0);
   return { players, ball, duration };
 }
-const tracks = buildTracks(replay);
-const DURATION = tracks.duration;
 
-// Interpolation: find the two samples around t and blend them linearly.
-function sampleAt(samples, t, keys) {
-  if (t <= samples[0].t) return samples[0];
-  const last = samples[samples.length - 1];
-  if (t >= last.t) return last;
-  let lo = 0, hi = samples.length - 1;           // binary search
+// Find the two samples around t (binary search).
+function bracket(s, t) {
+  let lo = 0, hi = s.length - 1;
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1;
-    if (samples[mid].t <= t) lo = mid; else hi = mid;
+    if (s[mid].t <= t) lo = mid; else hi = mid;
   }
-  const a = samples[lo], b = samples[hi];
-  const u = (t - a.t) / (b.t - a.t);
-  const out = {};
-  for (const k of keys) out[k] = a[k] + (b[k] - a[k]) * u;
+  return [lo, hi];
+}
+// Interpolation between samples. "linear" draws straight segments between
+// samples; "smooth" uses a Catmull-Rom curve, which passes through every
+// sample but bends smoothly, so players don't turn at sharp angles.
+function sampleAt(s, t, keys, smooth = [], out = {}) {
+  if (t <= s[0].t || s.length < 2) { for (const k of keys) out[k] = s[0][k]; return out; }
+  const last = s[s.length - 1];
+  if (t >= last.t) { for (const k of keys) out[k] = last[k]; return out; }
+  const [i1, i2] = bracket(s, t);
+  const a = s[i1], b = s[i2], p0 = s[i1 - 1] || a, p3 = s[i2 + 1] || b;
+  const u = (t - a.t) / (b.t - a.t), u2 = u * u, u3 = u2 * u;
+  for (const k of keys) {
+    if (smooth.includes(k)) {
+      out[k] = 0.5 * (2 * a[k] + (b[k] - p0[k]) * u + (2 * p0[k] - 5 * a[k] + 4 * b[k] - p3[k]) * u2
+        + (3 * a[k] - p0[k] - 3 * b[k] + p3[k]) * u3);
+    } else out[k] = a[k] + (b[k] - a[k]) * u;
+  }
   return out;
 }
 
-// Goalkeepers: in each team, the player who starts closest to a goal line.
-function findKeepers() {
-  const res = {};
-  tracks.players.forEach((p, id) => {
-    const s = p.samples[0];
-    const d = Math.min(s.x, L - s.x);
-    if (!res[p.team] || d < res[p.team].d) res[p.team] = { id, d, side: s.x < L / 2 ? 'left' : 'right' };
-  });
-  return res;
-}
-const keepers = findKeepers();
-
-// Goals: the moments the ball is fully inside a goal (between the posts, under the bar).
-function findGoals() {
-  const goals = [];
-  let inside = false;
-  for (const b of tracks.ball) {
-    const now = (b.x < 0 || b.x > L) && Math.abs(b.y - W / 2) < 3.66 && b.z < 2.44;
-    if (now && !inside) {
-      const side = b.x > L ? 'right' : 'left';
-      // the team scoring is the one whose keeper defends the OTHER goal
-      const team = keepers.home.side === side ? 'away' : 'home';
-      goals.push({ t: b.t, team });
-    }
-    inside = now;
-  }
-  return goals;
-}
-const goals = findGoals();
-
 // ============================================================
-// 3. COORDINATES — pitch metres -> three.js world.
-//    Pitch: origin bottom-left, x along the length, y along the width, z up.
-//    three.js: Y is up. We centre the pitch on (0,0,0) and point the pitch y
-//    axis towards -Z, so the near touchline (y = 0) faces the TV camera.
+// 4. STADIUM — pitch, lines, goals, boards, stands, floodlights, sky.
+//    Everything is built in pitch metres and converted with toWorld().
 // ============================================================
+let L = 105, W = 68;
+// Pitch: origin bottom-left, x along the length, y along the width, z up.
+// three.js: Y is up. We centre the pitch on (0,0,0) and point the pitch y
+// axis towards -Z, so the near touchline (y = 0) faces the TV camera.
 const toWorld = (x, y, z = 0) => new THREE.Vector3(x - L / 2, z, W / 2 - y);
-
-// ============================================================
-// 4. SCENE — renderer, lights, pitch, goals.
-// ============================================================
-const stage = document.getElementById('stage');
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-stage.prepend(renderer.domElement);
-document.getElementById('loading').remove();
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color('#0a1a10');
-scene.fog = new THREE.Fog('#0a1a10', 140, 260);
-scene.add(new THREE.HemisphereLight('#dfeee4', '#1b3322', 0.9));
-const sun = new THREE.DirectionalLight('#ffffff', 0.7);
-sun.position.set(-30, 60, 40);
-scene.add(sun);
+const flat = m => { m.rotation.x = -Math.PI / 2; return m; };
 
 function grassTexture() {
-  // Mowing stripes, drawn once on a canvas: 14 bands across the length.
-  const c = document.createElement('canvas');
-  c.width = 1400; c.height = 8;
-  const g = c.getContext('2d');
-  for (let i = 0; i < 14; i++) {
-    g.fillStyle = i % 2 ? '#2f7a3b' : '#358643';
-    g.fillRect(i * 100, 0, 100, 8);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  return tex;
+  const PX = 20;                                     // 20 pixels per metre
+  return canvasTex(L * PX, W * PX, (g, w, h) => {
+    const rand = rng(7);
+    const bands = 20;                                // mowing stripes along the length
+    for (let i = 0; i < bands; i++) {
+      g.fillStyle = i % 2 ? '#2f7d33' : '#28702c';
+      g.fillRect(Math.floor(i * w / bands), 0, Math.ceil(w / bands) + 1, h);
+    }
+    g.fillStyle = 'rgba(255,255,255,0.035)';         // a lighter cross pattern
+    for (let j = 0; j < 8; j += 2) g.fillRect(0, j * h / 8, w, h / 8);
+    // Worn grass in the goalmouths and around the centre spot.
+    for (const [x, y, r] of [[0.03, 0.5, 0.09], [0.97, 0.5, 0.09], [0.5, 0.5, 0.06]]) {
+      const grd = g.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * w);
+      grd.addColorStop(0, 'rgba(160,150,90,.22)'); grd.addColorStop(1, 'rgba(160,150,90,0)');
+      g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    }
+    // Fine noise so the grass doesn't look like plastic up close.
+    for (let i = 0; i < 160000; i++) {
+      const v = rand();
+      g.fillStyle = v < 0.5 ? `rgba(10,40,10,${0.08 + v * 0.2})` : `rgba(190,230,150,${(v - 0.5) * 0.18})`;
+      g.fillRect(rand() * w, rand() * h, 1 + (rand() * 2 | 0), 1 + (rand() * 2 | 0));
+    }
+  });
 }
 
-function buildPitch() {
-  const group = new THREE.Group();
-  // Ground around the pitch, then the pitch itself.
-  const around = new THREE.Mesh(new THREE.PlaneGeometry(L + 30, W + 24),
-    new THREE.MeshLambertMaterial({ color: '#2a6a34' }));
-  around.rotation.x = -Math.PI / 2;
-  around.position.y = -0.02;
-  group.add(around);
+function noiseTexture() {
+  const t = canvasTex(256, 256, (g, w, h) => {
+    const rand = rng(3);
+    g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9000; i++) {
+      const v = rand() * 255 | 0;
+      g.fillStyle = `rgba(${v},${v},${v},.25)`;
+      g.fillRect(rand() * w, rand() * h, 2, 2);
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+function buildPitch(group, team) {
+  // Grass around the pitch (the run-off), then the pitch itself.
+  const runoff = new THREE.Mesh(new THREE.PlaneGeometry(L + 16, W + 12),
+    new THREE.MeshStandardMaterial({ color: C('#245f27'), map: noiseTexture(), roughness: 1 }));
+  runoff.material.map.repeat.set((L + 16) / 4, (W + 12) / 4);
+  flat(runoff).position.y = -0.02;
+  runoff.receiveShadow = true;
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(L, W),
-    new THREE.MeshLambertMaterial({ map: grassTexture() }));
-  grass.rotation.x = -Math.PI / 2;
-  group.add(grass);
+    new THREE.MeshStandardMaterial({ map: grassTexture(), roughness: 0.95 }));
+  flat(grass).receiveShadow = true;
+  group.add(runoff, grass);
 
-  const white = new THREE.MeshBasicMaterial({ color: '#f4f7f2' });
+  const white = new THREE.MeshLambertMaterial({ color: C('#f1f4ee') });
   const LW = 0.12;                              // line width, 12 cm
-  const Y = 0.01;                               // just above the grass
-
-  // A straight line from (x1,y1) to (x2,y2), drawn as a thin flat box.
+  const Y = 0.012;                              // just above the grass
+  const add = (geo, x, y) => { const m = flat(new THREE.Mesh(geo, white)); m.position.copy(toWorld(x, y, Y)); m.receiveShadow = true; group.add(m); return m; };
+  // A straight line from (x1,y1) to (x2,y2), drawn as a thin flat rectangle.
   const line = (x1, y1, x2, y2) => {
-    const len = Math.hypot(x2 - x1, y2 - y1);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(len + LW, LW), white);
-    m.rotation.x = -Math.PI / 2;
+    const m = add(new THREE.PlaneGeometry(Math.hypot(x2 - x1, y2 - y1) + LW, LW), (x1 + x2) / 2, (y1 + y2) / 2);
     m.rotation.z = Math.atan2(y2 - y1, x2 - x1);
-    m.position.copy(toWorld((x1 + x2) / 2, (y1 + y2) / 2, Y));
-    group.add(m);
   };
-  const rect = (x0, y0, x1, y1) => {
-    line(x0, y0, x1, y0); line(x1, y0, x1, y1); line(x1, y1, x0, y1); line(x0, y1, x0, y0);
-  };
-  // A circle arc centred on (cx,cy). Angles in radians, measured like on the 2D pitch.
-  const arc = (cx, cy, r, a0, a1) => {
-    const m = new THREE.Mesh(new THREE.RingGeometry(r - LW / 2, r + LW / 2, 64, 1, a0, a1 - a0), white);
-    m.rotation.x = -Math.PI / 2;
-    m.position.copy(toWorld(cx, cy, Y));
-    group.add(m);
-  };
-  const spot = (x, y) => {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(0.18, 24), white);
-    m.rotation.x = -Math.PI / 2;
-    m.position.copy(toWorld(x, y, Y));
-    group.add(m);
-  };
+  const rect = (x0, y0, x1, y1) => { line(x0, y0, x1, y0); line(x1, y0, x1, y1); line(x1, y1, x0, y1); line(x0, y1, x0, y0); };
+  const arc = (cx, cy, r, a0, a1) => add(new THREE.RingGeometry(r - LW / 2, r + LW / 2, 96, 1, a0, a1 - a0), cx, cy);
+  const spot = (x, y) => add(new THREE.CircleGeometry(0.18, 24), x, y);
 
-  const cy = W / 2, deg = Math.PI / 180;
+  const cy = W / 2;
   rect(0, 0, L, W);                                   // touchlines + goal lines
   line(L / 2, 0, L / 2, W);                           // halfway line
   arc(L / 2, cy, 9.15, 0, 2 * Math.PI);               // centre circle
@@ -310,179 +412,652 @@ function buildPitch() {
     if (side) arc(L - 11, cy, 9.15, Math.PI - a, Math.PI + a);
     else arc(11, cy, 9.15, -a, a);
   }
-  // Corner arcs, 1 m radius.
-  arc(0, 0, 1, 0, 90 * deg); arc(L, 0, 1, 90 * deg, 180 * deg);
-  arc(L, W, 1, 180 * deg, 270 * deg); arc(0, W, 1, 270 * deg, 360 * deg);
-
+  arc(0, 0, 1, 0, 90 * DEG); arc(L, 0, 1, 90 * DEG, 180 * DEG);   // corner arcs
+  arc(L, W, 1, 180 * DEG, 270 * DEG); arc(0, W, 1, 270 * DEG, 360 * DEG);
+  // Corner flags.
+  for (const [x, y] of [[0, 0], [L, 0], [L, W], [0, W]]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.5, 6), new THREE.MeshStandardMaterial({ color: C('#f5f5f5') }));
+    pole.position.copy(toWorld(x, y, 0.75)); pole.castShadow = true;
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.32), new THREE.MeshStandardMaterial({ color: C('#ffd60a'), side: THREE.DoubleSide }));
+    flag.position.copy(toWorld(x, y, 1.33)); flag.position.x += 0.23;
+    group.add(pole, flag);
+  }
   group.add(buildGoal(0), buildGoal(L));
-  return group;
 }
 
 function buildGoal(gx) {
   const g = new THREE.Group();
   const dir = gx === 0 ? -1 : 1;              // the net goes outside the pitch
-  const post = new THREE.MeshLambertMaterial({ color: '#ffffff' });
+  const post = new THREE.MeshStandardMaterial({ color: C('#ffffff'), roughness: 0.4 });
   const cy = W / 2, R = 0.06, H = 2.44, HALF = 3.66, D = 2;
-  for (const y of [cy - HALF, cy + HALF]) {
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 12), post);
-    p.position.copy(toWorld(gx, y, H / 2));
-    g.add(p);
-  }
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 2 * HALF, 12), post);
-  bar.rotation.x = Math.PI / 2;
-  bar.position.copy(toWorld(gx, cy, H));
-  g.add(bar);
-  // Net: three wireframe planes (back, top, two sides).
-  const net = new THREE.MeshBasicMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: 0.35 });
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(2 * HALF, H, 24, 8), net);
-  back.rotation.y = Math.PI / 2;
-  back.position.copy(toWorld(gx + dir * D, cy, H / 2));
-  const top = new THREE.Mesh(new THREE.PlaneGeometry(D, 2 * HALF, 6, 24), net);
-  top.rotation.x = -Math.PI / 2;
+  const cyl = (len, x, y, z, rot) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, len, 12), post);
+    m.position.copy(toWorld(x, y, z)); if (rot) m.rotation[rot] = Math.PI / 2;
+    m.castShadow = true; g.add(m);
+  };
+  cyl(H, gx, cy - HALF, H / 2); cyl(H, gx, cy + HALF, H / 2);
+  cyl(2 * HALF, gx, cy, H, 'x');
+  // Net: a grid texture (25 cm cells) on four see-through planes.
+  const netTex = canvasTex(64, 64, g2 => {
+    g2.strokeStyle = 'rgba(255,255,255,.9)'; g2.lineWidth = 3; g2.strokeRect(0, 0, 64, 64);
+  });
+  netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
+  const netMat = (rx, ry) => {
+    const t = netTex.clone(); t.needsUpdate = true; t.repeat.set(rx * 4, ry * 4);
+    return new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+  };
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(2 * HALF, H), netMat(2 * HALF, H));
+  back.rotation.y = Math.PI / 2; back.position.copy(toWorld(gx + dir * D, cy, H / 2));
+  const top = flat(new THREE.Mesh(new THREE.PlaneGeometry(D, 2 * HALF), netMat(D, 2 * HALF)));
   top.position.copy(toWorld(gx + dir * D / 2, cy, H));
   g.add(back, top);
   for (const y of [cy - HALF, cy + HALF]) {
-    const side = new THREE.Mesh(new THREE.PlaneGeometry(D, H, 6, 8), net);
+    const side = new THREE.Mesh(new THREE.PlaneGeometry(D, H), netMat(D, H));
     side.position.copy(toWorld(gx + dir * D / 2, y, H / 2));
     g.add(side);
   }
   return g;
 }
-scene.add(buildPitch());
+
+// The four sides of the stadium. "out" = rotation that turns local -Z
+// (away from the pitch) into the right world direction.
+function sides() {
+  return [
+    { len: L + 24, dist: W / 2, out: Math.PI, near: true },   // near touchline (TV side)
+    { len: L + 24, dist: W / 2, out: 0 },                      // far touchline
+    { len: W + 24, dist: L / 2, out: Math.PI / 2 },            // left end
+    { len: W + 24, dist: L / 2, out: -Math.PI / 2 },           // right end
+  ];
+}
+
+function buildStadium(group, teams) {
+  // --- Advertising boards (they glow, like LED boards) ---
+  const board = (bg, fg, text) => canvasTex(512, 64, (g, w, h) => {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.fillStyle = fg; g.font = '800 44px "Barlow Condensed", sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 2);
+  });
+  const boardMats = [
+    new THREE.MeshBasicMaterial({ map: board('#0e1b2b', '#ffffff', 'FOOT3D') }),
+    new THREE.MeshBasicMaterial({ map: board('#ffd60a', '#0b1016', 'ANALYSE TACTIQUE 3D') }),
+    new THREE.MeshBasicMaterial({ map: board('#0e1b2b', '#ffd60a', 'REPLAY 3D') }),
+  ];
+  const backMat = new THREE.MeshStandardMaterial({ color: C('#111821') });
+  for (const s of sides()) {
+    const side = new THREE.Group(); side.rotation.y = s.out;
+    const off = s.dist + (s.len > W + 30 ? 4.5 : 5.5);
+    const n = Math.floor((s.len - 14) / 6);
+    for (let i = 0; i < n; i++) {
+      const x = (i - (n - 1) / 2) * 6;
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 0.9), boardMats[i % 3]);
+      face.position.set(x, 0.5, -off);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.9, 0.12), backMat);
+      back.position.set(x, 0.5, -off - 0.07);
+      back.castShadow = true;
+      side.add(face, back);
+    }
+    group.add(side);
+  }
+
+  // --- Stands: a sloped block of seats full of people on each side ---
+  const rand = rng(11);
+  const crowdTex = canvasTex(1024, 512, (g, w, h) => {
+    g.fillStyle = '#0e1219'; g.fillRect(0, 0, w, h);
+    const tones = [teams.home.color, teams.away.color, '#e9e9e9', '#2a2f3a', '#4a5060', '#d9b48f', '#8a5a3c', '#ffd60a', '#3b82f6'];
+    for (let row = 0; row < 32; row++) {
+      g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(0, row * 16 + 13, w, 2);      // step edge
+      for (let x = 0; x < w; x += 19 + rand() * 6) {
+        if (rand() < 0.15) continue;                                                  // empty seat
+        g.globalAlpha = 0.35 + rand() * 0.35;
+        g.fillStyle = tones[(rand() * tones.length) | 0];
+        g.fillRect(x, row * 16 + 6, 14, 8);                                           // body
+        g.fillStyle = '#b08870'; g.fillRect(x + 4, row * 16 + 1, 6, 5);              // head
+      }
+      g.globalAlpha = 1;
+    }
+  });
+  crowdTex.wrapS = THREE.RepeatWrapping;
+  const concrete = new THREE.MeshStandardMaterial({ color: C('#1c222b'), roughness: 1 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: C('#0d1117'), roughness: 0.8, side: THREE.DoubleSide });
+  const stripMat = new THREE.MeshBasicMaterial({ color: C('#fff6dd') });
+  for (const s of sides()) {
+    const side = new THREE.Group(); side.rotation.y = s.out;
+    const start = s.dist + 10, D = 26, H = 17, h0 = 2;      // stand begins 10 m behind the line
+    const hyp = Math.hypot(D, H);
+    const tex = crowdTex.clone(); tex.needsUpdate = true; tex.repeat.set(s.len / 22, 1);
+    const seats = new THREE.Mesh(new THREE.PlaneGeometry(s.len, hyp),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 1, emissive: C('#ffffff'), emissiveMap: tex, emissiveIntensity: 0.1 }));
+    seats.rotation.x = -Math.atan2(D, H);
+    seats.position.set(0, h0 + H / 2, -(start + D / 2));
+    seats.receiveShadow = true;
+    // Front wall, under the first row.
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(s.len, h0, 0.4), concrete);
+    wall.position.set(0, h0 / 2, -start);
+    // Back wall behind the last row.
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(s.len, h0 + H + 6, 1), concrete);
+    backWall.position.set(0, (h0 + H + 6) / 2, -(start + D + 0.5));
+    side.add(seats, wall, backWall);
+    if (!s.near) {
+      // A roof with a strip of light under its edge (skipped on the TV side,
+      // where it would hide the pitch from the broadcast camera).
+      const roof = new THREE.Mesh(new THREE.PlaneGeometry(s.len, 16), roofMat);
+      roof.rotation.x = -Math.PI / 2 + 0.12;
+      roof.position.set(0, h0 + H + 7, -(start + D - 7));
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(s.len, 0.25, 0.25), stripMat);
+      strip.position.set(0, h0 + H + 6, -(start + D - 15));
+      side.add(roof, strip);
+    }
+    group.add(side);
+  }
+  // Ground between the boards and the stands.
+  const ground = flat(new THREE.Mesh(new THREE.PlaneGeometry(L + 100, W + 100), concrete));
+  ground.position.y = -0.05; ground.receiveShadow = true;
+  group.add(ground);
+
+  // --- Floodlight towers in the four corners ---
+  const pole = new THREE.MeshStandardMaterial({ color: C('#2a313b'), roughness: 0.6 });
+  const lamp = new THREE.MeshBasicMaterial({ color: C('#fffbe8') });
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const x = sx * (L / 2 + 32), z = sz * (W / 2 + 32), h = 44;
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, h, 10), pole);
+    p.position.set(x, h / 2, z);
+    const head = new THREE.Group();
+    head.position.set(x, h, z);
+    head.lookAt(0, 0, 0);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(9, 5, 0.6), pole);
+    const lights = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 4.4), lamp);
+    lights.position.z = 0.32;
+    head.add(panel, lights);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: C('#fff3cc'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    glow.scale.set(34, 34, 1);
+    glow.position.set(x * 0.985, h, z * 0.985);
+    group.add(p, head, glow);
+  }
+
+  // --- Night sky: a big sphere with a vertical gradient and a few stars ---
+  const skyTex = canvasTex(1024, 512, (g, w, h) => {
+    const grd = g.createLinearGradient(0, 0, 0, h);
+    grd.addColorStop(0, '#02050c'); grd.addColorStop(0.42, '#0a1328');
+    grd.addColorStop(0.5, '#1f2f52'); grd.addColorStop(0.56, '#0b1222'); grd.addColorStop(1, '#05080f');
+    g.fillStyle = grd; g.fillRect(0, 0, w, h);
+    const r = rng(5);
+    for (let i = 0; i < 260; i++) {
+      g.fillStyle = `rgba(255,255,255,${0.2 + r() * 0.6})`;
+      g.fillRect(r() * w, r() * h * 0.4, 1.5, 1.5);
+    }
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 16),
+    new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false }));
+  group.add(sky);
+}
+
+function addLights(scene) {
+  scene.fog = new THREE.Fog(C('#0a1222'), 220, 600);
+  scene.add(new THREE.HemisphereLight(C('#b8c6ff'), C('#20401f'), 0.55));
+  // The key light plays the floodlights: it casts the shadows. One shadow
+  // map covers the whole pitch, so its "camera" is a box around the pitch.
+  const key = new THREE.DirectionalLight(C('#fff3df'), 1.55);
+  key.position.set(-55, 95, 45);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -72, right: 72, top: 72, bottom: -72, near: 20, far: 260 });
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.02;
+  scene.add(key);
+  // A cooler fill light from the other side, without shadows.
+  const fill = new THREE.DirectionalLight(C('#c9d6ff'), 0.45);
+  fill.position.set(70, 60, -50);
+  scene.add(fill);
+}
 
 // ============================================================
-// 5. ACTORS — 22 simple figures and a ball, created from the data.
+// 5. PLAYERS — a simple athletic figure with hips, knees, shoulders and
+//    elbows, so it can run. All players share the same geometries; only
+//    the materials (kit colours, skin) differ.
 // ============================================================
-const shadowTex = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const g = c.getContext('2d');
-  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grd.addColorStop(0, 'rgba(0,0,0,0.55)'); grd.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
+const G = (() => {
+  const t = (geo, y) => geo.translate(0, y, 0);
+  // The torso is a "lathe": a profile (radius at each height) spun around the vertical axis.
+  const prof = [[0, 0], [0.19, 0], [0.21, 0.12], [0.25, 0.32], [0.27, 0.45], [0.25, 0.53], [0.13, 0.6], [0, 0.6]];
+  return {
+    torso: new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 18),
+    shorts: new THREE.CylinderGeometry(0.2, 0.22, 0.25, 14),
+    thigh: t(new THREE.CylinderGeometry(0.085, 0.07, 0.44, 10), -0.22),
+    shin: t(new THREE.CylinderGeometry(0.07, 0.05, 0.42, 10), -0.21),
+    boot: new THREE.BoxGeometry(0.11, 0.08, 0.26).translate(0, -0.03, 0.05),
+    upper: t(new THREE.CylinderGeometry(0.065, 0.055, 0.3, 10), -0.15),
+    fore: t(new THREE.CylinderGeometry(0.05, 0.04, 0.28, 10), -0.14),
+    neck: new THREE.CylinderGeometry(0.055, 0.06, 0.1, 10),
+    head: new THREE.SphereGeometry(0.115, 18, 14),
+    hair: new THREE.SphereGeometry(0.122, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.52),
+  };
 })();
-const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false });
-const blob = size => {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), shadowMat);
-  m.rotation.x = -Math.PI / 2; m.position.y = 0.02;
-  return m;
+const SKINS = ['#f1c9a5', '#dcaa83', '#c08a62', '#8d5a3b', '#5c3a26'];
+const HAIR = ['#17110d', '#2b1d14', '#4a3020', '#b88b4a', '#0f0f10'];
+const matCache = new Map();
+const mat = (hex, rough = 0.75) => {
+  const k = hex + rough;
+  if (!matCache.has(k)) matCache.set(k, new THREE.MeshStandardMaterial({ color: C(hex), roughness: rough }));
+  return matCache.get(k);
 };
 
-function label(text, color) {
-  // Shirt number on a small pill that always faces the camera.
-  const c = document.createElement('canvas'); c.width = 128; c.height = 64;
-  const g = c.getContext('2d');
-  g.fillStyle = color; g.beginPath(); g.arc(32, 32, 30, Math.PI / 2, -Math.PI / 2);
-  g.arc(96, 32, 30, -Math.PI / 2, Math.PI / 2); g.fill();
-  g.fillStyle = '#fff'; g.font = 'bold 40px Inter, sans-serif';
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 64, 34);
-  const tex = new THREE.CanvasTexture(c);
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
-  s.scale.set(1.6, 0.8, 1);
-  s.renderOrder = 10;
+function makePlayer(kit, rand) {
+  const skin = mat(SKINS[(rand() * SKINS.length) | 0], 0.6);
+  const shirt = mat(kit.shirt, 0.7), shorts = mat(kit.shorts, 0.7), socks = mat(kit.socks, 0.8);
+  const m = (geo, material, x = 0, y = 0, z = 0) => {
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.position.set(x, y, z); mesh.castShadow = true;
+    return mesh;
+  };
+  const root = new THREE.Group();          // stands on the grass, turns to face the run
+  const body = new THREE.Group();          // everything above the hips, leans forward when running
+  body.position.y = 0.92; root.add(body);
+  const torso = m(G.torso, shirt, 0, 0.02); torso.scale.z = 0.72;
+  body.add(torso, m(G.shorts, shorts, 0, 0.0), m(G.neck, skin, 0, 0.64), m(G.head, skin, 0, 0.78), m(G.hair, mat(HAIR[(rand() * HAIR.length) | 0], 0.9), 0, 0.8, -0.01));
+  const limb = (parent, x, y, upperGeo, upperMat, lowerGeo, lowerMat, lowerY) => {
+    const top = new THREE.Group(); top.position.set(x, y, 0);
+    const joint = new THREE.Group(); joint.position.y = lowerY;
+    top.add(m(upperGeo, upperMat)); joint.add(m(lowerGeo, lowerMat)); top.add(joint);
+    parent.add(top);
+    return { top, joint };
+  };
+  const legs = [-1, 1].map(s => {
+    const l = limb(root, s * 0.1, 0.9, G.thigh, skin, G.shin, socks, -0.44);
+    l.joint.add(m(G.boot, mat('#121418', 0.5), 0, -0.42));
+    return l;
+  });
+  const arms = [-1, 1].map(s => {
+    const a = limb(body, s * 0.29, 0.52, G.upper, shirt, G.fore, skin, -0.3);
+    a.top.rotation.z = s * 0.12;
+    return a;
+  });
+  const blob = flat(new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false })));
+  blob.position.y = 0.015;
+  root.add(blob);
+  return { root, body, legs, arms, heading: 0 };
+}
+
+// Running animation. phase comes from the distance run; speed (m/s) sets
+// how big the strides are. At 0 m/s the player simply stands.
+function animatePlayer(p, phase, speed) {
+  const amp = clamp(speed / 7, 0, 1) * 0.8;
+  for (let i = 0; i < 2; i++) {
+    const ph = phase + i * Math.PI, s = Math.sin(ph);
+    p.legs[i].top.rotation.x = s * amp;                                         // hip swing
+    p.legs[i].joint.rotation.x = amp * 1.6 * Math.max(0, Math.sin(ph - Math.PI / 4)) + 0.05;  // knee bend
+    p.arms[i].top.rotation.x = -s * amp * 0.9;                                  // arms opposite to legs
+    p.arms[i].joint.rotation.x = -(0.35 + amp * 0.9);                          // elbows bent
+  }
+  p.body.rotation.x = amp * 0.22;                                               // lean into the run
+  p.root.position.y = amp * 0.05 * Math.abs(Math.cos(phase));                  // small bounce
+}
+
+// Text on a sprite (always faces the camera).
+function textSprite(text, bg, fg = '#fff', big = false) {
+  const g0 = document.createElement('canvas').getContext('2d');
+  const font = `800 ${big ? 46 : 40}px "Barlow Condensed", sans-serif`;
+  g0.font = font;
+  const w = Math.max(64, Math.ceil(g0.measureText(text).width) + 30), h = 60;
+  const tex = canvasTex(w, h, g => {
+    g.fillStyle = bg; roundRect(g, 2, 2, w - 4, h - 4, 12); g.fill();
+    g.fillStyle = fg; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, w / 2, h / 2 + 2);
+  });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  s.userData.aspect = w / h;
+  s.renderOrder = 20;
   return s;
 }
-
-const legsGeo = new THREE.CylinderGeometry(0.2, 0.16, 0.85, 12);
-const bodyGeo = new THREE.CylinderGeometry(0.3, 0.24, 0.75, 14);
-const headGeo = new THREE.SphereGeometry(0.15, 16, 12);
-const legsMat = new THREE.MeshLambertMaterial({ color: '#1d1f24' });
-const skinMat = new THREE.MeshLambertMaterial({ color: '#c99a78' });
-
-function makePlayer(id, team) {
-  const color = replay.teams[team].color;
-  const g = new THREE.Group();
-  const legs = new THREE.Mesh(legsGeo, legsMat); legs.position.y = 0.425;
-  const body = new THREE.Mesh(bodyGeo, new THREE.MeshLambertMaterial({ color })); body.position.y = 1.22;
-  const head = new THREE.Mesh(headGeo, skinMat); head.position.y = 1.75;
-  const tag = label(id.replace(/^\D+/, ''), color); tag.position.y = 2.45;
-  g.add(blob(1.4), legs, body, head, tag);
-  return g;
+// Keep labels readable from far away: grow them with the camera distance.
+function sizeLabel(s, base) {
+  const d = camera.position.distanceTo(s.getWorldPosition(tmpV));
+  const k = base * clamp(d / 45, 0.55, 4.5);
+  s.scale.set(k * s.userData.aspect, k, 1);
 }
-
-const actors = new Map();   // id -> three.js group
-tracks.players.forEach((p, id) => {
-  const g = makePlayer(id, p.team);
-  scene.add(g);
-  actors.set(id, g);
-});
-
-// Ball drawn at 2.5x its real size (11 cm radius) so it reads on a phone.
-const ball = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 14), new THREE.MeshLambertMaterial({ color: '#ffffff' }));
-const ballShadow = blob(0.9);
-scene.add(ball, ballShadow);
+const tmpV = new THREE.Vector3();
 
 // ============================================================
-// 6. ANNOTATIONS — arrows on the grass, visible between start and end.
+// 6. ANNOTATIONS — every type is a small object with update(t).
+//    Supported: arrow (pass / run), highlight, zone, lane, text,
+//    freeze, slowmo. Unknown types are ignored.
 // ============================================================
-const arrows = (replay.annotations || []).filter(a => a.type === 'arrow').map(a => {
-  const mat = new THREE.MeshBasicMaterial({ color: '#ffe14d', transparent: true, opacity: 0, depthWrite: false });
-  const g = new THREE.Group();
-  const shaft = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), mat);
-  shaft.position.x = 0.5;                      // spans 0..1 along local x, scaled later
-  const tri = new THREE.Shape([new THREE.Vector2(0, 0.9), new THREE.Vector2(1.8, 0), new THREE.Vector2(0, -0.9)]);
-  const head = new THREE.Mesh(new THREE.ShapeGeometry(tri), mat);
-  const shaftWrap = new THREE.Group(); shaftWrap.add(shaft);
-  g.add(shaftWrap, head);
-  g.rotation.x = -Math.PI / 2;
-  g.rotation.z = Math.atan2(a.to[1] - a.from[1], a.to[0] - a.from[0]);
-  g.position.copy(toWorld(a.from[0], a.from[1], 0.03));
-  scene.add(g);
-  const len = Math.hypot(a.to[0] - a.from[0], a.to[1] - a.from[1]) - 1.8;
-  return { a, mat, shaftWrap, head, len };
-});
+// Fade in at start, fade out at end.
+const windowAlpha = (t, a) => t < a.start || t > a.end ? 0 : Math.min(1, (t - a.start) / 0.25, (a.end - t) / 0.3);
 
-function updateArrows(t) {
-  for (const r of arrows) {
-    const { start, end } = r.a;
-    const on = t >= start && t <= end;
-    const k = on ? Math.min(1, (t - start) / Math.max(0.6, (end - start) * 0.4)) : 0;   // grows in
-    const fade = on ? Math.min(1, (end - t) / 0.3, (t - start) / 0.2) : 0;
-    r.mat.opacity = 0.85 * fade;
-    r.shaftWrap.scale.x = Math.max(0.001, r.len * k);
-    r.head.position.x = r.len * k;
-    r.head.visible = on;
-  }
-}
-
-// ============================================================
-// 7. UPDATE — put every actor where the data says, at time t.
-// ============================================================
-const ballPos = new THREE.Vector3();
-function updateScene(t) {
-  tracks.players.forEach((p, id) => {
-    const s = sampleAt(p.samples, t, ['x', 'y']);
-    actors.get(id).position.copy(toWorld(s.x, s.y));
+// A flat ribbon following a list of ground points. u (texture coordinate)
+// is the distance along the ribbon, which makes the dashes keep a fixed
+// length in metres. Triangles are in path order, so drawing only the first
+// N of them "grows" the ribbon from its start.
+function ribbon(pts, width, period = 2.2) {
+  const pos = [], uv = [], idx = [];
+  let len = 0;
+  pts.forEach((p, i) => {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+    const dx = b.x - a.x, dz = b.z - a.z, n = Math.hypot(dx, dz) || 1;
+    const nx = -dz / n * width / 2, nz = dx / n * width / 2;
+    if (i) len += p.distanceTo(pts[i - 1]);
+    pos.push(p.x + nx, p.y, p.z + nz, p.x - nx, p.y, p.z - nz);
+    uv.push(len / period, 0, len / period, 1);
+    if (i) { const k = 2 * i; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); }
   });
-  const b = sampleAt(tracks.ball, t, ['x', 'y', 'z']);
-  ballPos.copy(toWorld(b.x, b.y, b.z + 0.28));
-  ball.position.copy(ballPos);
-  ballShadow.position.set(ballPos.x, 0.025, ballPos.z);
-  ballShadow.scale.setScalar(1 + b.z * 0.25);   // softer shadow when the ball is high
-  updateArrows(t);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  return geo;
+}
+const annoMat = (color, opts = {}) => new THREE.MeshBasicMaterial({ color: C(color), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, ...opts });
 
-  const done = goals.filter(g => g.t <= t);
-  const h = done.filter(g => g.team === 'home').length, a = done.length - h;
-  scoreEl.textContent = `${h} – ${a}`;
-  goalEl.classList.toggle('show', done.some(g => t - g.t < 1.6));
+const ANNOTATIONS = {
+  // Arrow on the grass. style "pass": solid yellow; "run": dashed white.
+  // curve bends it sideways (0 = straight, 0.2 = clearly curved).
+  arrow(a, ctx) {
+    const run = a.style === 'run';
+    const color = a.color || (run ? '#ffffff' : '#ffd60a');
+    const [x0, y0] = a.from, [x1, y1] = a.to;
+    const len = Math.hypot(x1 - x0, y1 - y0), bend = (a.curve || 0) * len;
+    const cx = (x0 + x1) / 2 - (y1 - y0) / len * bend, cy = (y0 + y1) / 2 + (x1 - x0) / len * bend;
+    const pts = [];
+    for (let i = 0; i <= 64; i++) {                       // quadratic Bezier curve
+      const u = i / 64, v = 1 - u;
+      pts.push(toWorld(v * v * x0 + 2 * u * v * cx + u * u * x1, v * v * y0 + 2 * u * v * cy + u * u * y1, 0.05));
+    }
+    const lens = [0]; for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + pts[i].distanceTo(pts[i - 1]));
+    const total = lens[lens.length - 1], HEAD = 2.2;
+    const core = annoMat(color, run ? { map: dashTex, alphaTest: 0.5 } : {});
+    const halo = annoMat(color);
+    const coreMesh = new THREE.Mesh(ribbon(pts, run ? 0.42 : 0.5), core);
+    const haloMesh = new THREE.Mesh(ribbon(pts, 1.5), halo);
+    const tri = new THREE.Shape([new THREE.Vector2(0, 0.95), new THREE.Vector2(HEAD, 0), new THREE.Vector2(0, -0.95)]);
+    const headMat = annoMat(color);
+    const head = new THREE.Group(); head.add(flat(new THREE.Mesh(new THREE.ShapeGeometry(tri), headMat)));
+    ctx.group.add(haloMesh, coreMesh, head);
+    const grow = Math.min(0.6, (a.end - a.start) * 0.4);
+    return t => {
+      const al = windowAlpha(t, a) * ctx.show;
+      const k = clamp((t - a.start) / grow, 0, 1);
+      const reach = Math.max(0, k * total - HEAD);                       // ribbon stops where the head starts
+      let n = 0; while (n < lens.length - 1 && lens[n + 1] <= reach) n++;
+      coreMesh.geometry.setDrawRange(0, n * 6); haloMesh.geometry.setDrawRange(0, n * 6);
+      const p = pts[n], q = pts[Math.min(n + 1, pts.length - 1)];
+      head.position.copy(p);
+      head.rotation.y = Math.atan2(-(q.z - p.z), q.x - p.x);
+      core.opacity = 0.95 * al; headMat.opacity = 0.95 * al; halo.opacity = 0.22 * al;
+      coreMesh.visible = haloMesh.visible = head.visible = al > 0;
+    };
+  },
+  // Pulsing ring under a player, with an optional label above the head.
+  highlight(a, ctx) {
+    const actor = ctx.actors.get(a.player); if (!actor) return null;
+    const color = a.color || '#ffd60a';
+    const ringMat = annoMat(color), discMat = annoMat(color);
+    const ring = flat(new THREE.Mesh(new THREE.RingGeometry(0.95, 1.2, 48), ringMat));
+    const disc = flat(new THREE.Mesh(new THREE.CircleGeometry(0.95, 48), discMat));
+    const tag = a.label ? textSprite(a.label, color, '#0b1016', true) : null;
+    ctx.group.add(ring, disc); if (tag) ctx.group.add(tag);
+    return (t, now) => {
+      const al = windowAlpha(t, a) * ctx.show;
+      const pos = actor.root.position;
+      const pulse = 1 + 0.12 * Math.sin(now * 6);
+      ring.position.set(pos.x, 0.04, pos.z); ring.scale.setScalar(pulse);
+      disc.position.set(pos.x, 0.035, pos.z);
+      ringMat.opacity = 0.95 * al; discMat.opacity = 0.18 * al;
+      ring.visible = disc.visible = al > 0;
+      if (tag) {
+        tag.position.set(pos.x, 3.1, pos.z); tag.material.opacity = al; tag.visible = al > 0;
+        sizeLabel(tag, 0.85);
+      }
+    };
+  },
+  // A highlighted area: { shape: "circle", center, radius } or { shape: "polygon", points }.
+  zone(a, ctx) {
+    const color = a.color || '#ffd60a';
+    let fillGeo, outline, center;
+    if (a.shape === 'polygon') {
+      const shape = new THREE.Shape(a.points.map(([x, y]) => new THREE.Vector2(x - L / 2, y - W / 2)));
+      fillGeo = new THREE.ShapeGeometry(shape);
+      const pts = [...a.points, a.points[0]].map(([x, y]) => toWorld(x, y, 0.045));
+      outline = ribbon(pts, 0.3);
+      center = a.points.reduce((m, [x, y]) => [m[0] + x / a.points.length, m[1] + y / a.points.length], [0, 0]);
+    } else {
+      fillGeo = new THREE.CircleGeometry(a.radius, 64).translate(a.center[0] - L / 2, a.center[1] - W / 2, 0);
+      const pts = []; for (let i = 0; i <= 96; i++) { const g = i / 96 * 2 * Math.PI; pts.push(toWorld(a.center[0] + a.radius * Math.cos(g), a.center[1] + a.radius * Math.sin(g), 0.045)); }
+      outline = ribbon(pts, 0.3, 1.6);
+      center = a.center;
+    }
+    const fillMat = annoMat(color), lineMat = annoMat(color, { map: dashTex, alphaTest: 0.5 });
+    const fill = flat(new THREE.Mesh(fillGeo, fillMat)); fill.position.y = 0.03;
+    const line = new THREE.Mesh(outline, lineMat);
+    const tag = a.label ? textSprite(a.label, 'rgba(11,16,22,.85)', color) : null;
+    if (tag) { tag.position.copy(toWorld(center[0], center[1], 1.2)); ctx.group.add(tag); }
+    ctx.group.add(fill, line);
+    return t => {
+      const al = windowAlpha(t, a) * ctx.show;
+      fillMat.opacity = 0.2 * al; lineMat.opacity = 0.9 * al;
+      fill.visible = line.visible = al > 0;
+      if (tag) { tag.material.opacity = al; tag.visible = al > 0; sizeLabel(tag, 0.8); }
+    };
+  },
+  // Passing lane: a dashed line between two players that follows them.
+  lane(a, ctx) {
+    const pa = ctx.actors.get(a.from), pb = ctx.actors.get(a.to); if (!pa || !pb) return null;
+    const tex = dashTex.clone(); tex.needsUpdate = true;
+    const lmat = annoMat(a.color || '#ffd60a', { map: tex, alphaTest: 0.5 });
+    const plane = flat(new THREE.Mesh(new THREE.PlaneGeometry(1, 0.35), lmat));
+    const g = new THREE.Group(); g.add(plane); ctx.group.add(g);
+    return t => {
+      const al = windowAlpha(t, a) * ctx.show;
+      const A = pa.root.position, B = pb.root.position;
+      const len = Math.hypot(B.x - A.x, B.z - A.z);
+      g.position.set((A.x + B.x) / 2, 0.05, (A.z + B.z) / 2);
+      g.rotation.y = Math.atan2(-(B.z - A.z), B.x - A.x);
+      plane.scale.x = Math.max(0.01, len - 2);
+      tex.repeat.x = len / 1.6;
+      lmat.opacity = al; g.visible = al > 0;
+    };
+  },
+  // Caption at the bottom of the screen (HTML, so it stays sharp).
+  text(a, ctx) { ctx.captions.push(a); return null; },
+  // Freeze-frame: playback stops at t for `duration` real seconds.
+  freeze(a, ctx) { ctx.freezes.push({ t: a.t, duration: a.duration || 1.5, done: false }); return null; },
+  // Slow motion between start and end, at `rate` (0.4 = 40 % of normal speed).
+  slowmo(a, ctx) { ctx.slowmos.push(a); return null; },
+};
+
+// ============================================================
+// 7. LOAD — build a whole scene from one replay. Called at start, and
+//    again when a replay.json file is opened.
+// ============================================================
+let R = null;   // everything that belongs to the current replay
+
+function load(data) {
+  if (R) dispose(R.scene);
+  L = data.meta?.pitch?.length || 105;
+  W = data.meta?.pitch?.width || 68;
+  const tracks = buildTracks(data);
+  const scene = new THREE.Scene();
+  const teams = {
+    home: { name: 'Domicile', color: '#1f4ed8', ...data.teams?.home },
+    away: { name: 'Extérieur', color: '#dc2626', ...data.teams?.away },
+  };
+  addLights(scene);
+  const stadium = new THREE.Group();
+  buildPitch(stadium, teams); buildStadium(stadium, teams);
+  scene.add(stadium);
+
+  // Goalkeepers: in each team, the player who starts closest to a goal line.
+  const keepers = {};
+  tracks.players.forEach((p, id) => {
+    const s = p.samples[0], d = Math.min(s.x, L - s.x);
+    if (!keepers[p.team] || d < keepers[p.team].d) keepers[p.team] = { id, d, side: s.x < L / 2 ? 'left' : 'right' };
+  });
+
+  // Goals: the moments the ball is fully inside a goal (between the posts, under the bar).
+  const goals = [];
+  let inside = false;
+  for (const b of tracks.ball) {
+    const now = (b.x < 0 || b.x > L) && Math.abs(b.y - W / 2) < 3.66 && b.z < 2.44;
+    if (now && !inside) {
+      const side = b.x > L ? 'right' : 'left';
+      goals.push({ t: b.t, team: keepers.home?.side === side ? 'away' : 'home' });
+    }
+    inside = now;
+  }
+
+  // Players: kit colours come from the team; goalkeepers get their own shirt.
+  const rand = rng(42);
+  const actors = new Map();
+  tracks.players.forEach((p, id) => {
+    const team = teams[p.team] || teams.home;
+    const isKeeper = keepers[p.team]?.id === id;
+    const kit = {
+      shirt: isKeeper ? (team.keeper || (p.team === 'home' ? '#a3e635' : '#f97316')) : team.color,
+      shorts: team.shorts || '#15181e',
+      socks: isKeeper ? '#15181e' : team.color,
+    };
+    const a = makePlayer(kit, rand);
+    a.tag = textSprite(id.replace(/^\D+/, '') || id, team.color);
+    a.tag.position.y = 2.35;
+    a.root.add(a.tag);
+    a.track = p.samples;
+    scene.add(a.root);
+    actors.set(id, a);
+  });
+
+  // Ball, its glowing trail when it flies, and the "on the ball" ring.
+  const BR = 0.22;        // drawn twice its real size (11 cm radius) so it reads on a phone
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(BR, 32, 20), new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.45 }));
+  ball.castShadow = true;
+  const trail = [];
+  for (let i = 0; i < 18; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: C('#fff1b8'), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+    trail.push(s); scene.add(s);
+  }
+  const carrier = flat(new THREE.Mesh(new THREE.RingGeometry(0.8, 0.95, 40), annoMat('#ffffff')));
+  scene.add(ball, carrier);
+
+  // Annotations.
+  const annoGroup = new THREE.Group(); scene.add(annoGroup);
+  const ctx = { group: annoGroup, actors, captions: [], freezes: [], slowmos: [], show: 1 };
+  const updaters = [];
+  for (const a of data.annotations || []) {
+    const make = ANNOTATIONS[a.type];
+    const u = make && make(a, ctx);
+    if (u) updaters.push(u);
+  }
+  ctx.freezes.sort((a, b) => a.t - b.t);
+
+  // The goal the action ends in decides the attacking direction (for the
+  // follow camera) and which keeper the goalkeeper view uses.
+  const last = tracks.ball[tracks.ball.length - 1];
+  const goalSide = last.x > L / 2 ? 'right' : 'left';
+  const gkId = keepers.home?.side === goalSide ? keepers.home.id : keepers.away?.id;
+
+  R = { data, tracks, scene, teams, goals, actors, ball, BR, trail, carrier, ctx, updaters,
+        attackDir: goalSide === 'right' ? 1 : -1, gkId, duration: tracks.duration, ballPos: new THREE.Vector3(), prevBall: null };
+
+  // UI that depends on the replay.
+  $('title').textContent = data.meta?.title || 'Replay 3D';
+  $('hname').textContent = teams.home.name; $('aname').textContent = teams.away.name;
+  $('hcol').style.background = teams.home.color; $('acol').style.background = teams.away.color;
+  timeEl.max = R.duration;
+  firstFrame = true;
+  seek(0);
+}
+
+function dispose(scene) {
+  scene.traverse(o => {
+    if (o.geometry && !Object.values(G).includes(o.geometry)) o.geometry.dispose();
+    for (const m of [].concat(o.material || [])) {
+      if (m.map && m.map !== ballTex && m.map !== glowTex && m.map !== blobTex && m.map !== dashTex) m.map.dispose();
+      if (![...matCache.values()].includes(m)) m.dispose();
+    }
+  });
+}
+
+// ============================================================
+// 8. UPDATE — put every actor where the data says, at time t.
+// ============================================================
+const sp = {}, sp2 = {}, sb = {};
+function updateScene(t, dt, now) {
+  const { actors, tracks, ball, BR, ballPos } = R;
+  const b = sampleAt(tracks.ball, t, ['x', 'y', 'z'], ['z'], sb);
+  ballPos.copy(toWorld(b.x, b.y, Math.max(0, b.z) + BR));
+
+  actors.forEach(a => {
+    sampleAt(a.track, t, ['x', 'y', 'd'], ['x', 'y'], sp);
+    sampleAt(a.track, t + 0.1, ['x', 'y'], ['x', 'y'], sp2);
+    a.root.position.copy(toWorld(sp.x, sp.y));
+    // Velocity from where the player will be 0.1 s later.
+    const vx = (sp2.x - sp.x) / 0.1, vy = (sp2.y - sp.y) / 0.1, speed = Math.hypot(vx, vy);
+    // Face the run when moving, otherwise face the ball.
+    // Pitch velocity (vx, vy) is (vx, -vy) in the world; heading = atan2(x, z).
+    const want = speed > 0.8 ? Math.atan2(vx, -vy)
+      : Math.atan2(ballPos.x - a.root.position.x, ballPos.z - a.root.position.z);
+    let diff = want - a.heading; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    a.heading += diff * (dt > 0.5 ? 1 : 1 - Math.exp(-dt * 10));
+    a.root.rotation.y = a.heading;
+    animatePlayer(a, sp.d * 2 * Math.PI / 3.2, speed);
+    a.tag.visible = showNumbers && camMode !== 'gk';
+    if (a.tag.visible) sizeLabel(a.tag, 0.5);
+  });
+
+  // Ball: roll it on the grass. The rotation axis is perpendicular to the
+  // movement, and the angle is distance / radius (a rolling wheel).
+  ball.position.copy(ballPos);
+  if (R.prevBall) {
+    const dx = ballPos.x - R.prevBall.x, dz = ballPos.z - R.prevBall.z, d = Math.hypot(dx, dz);
+    if (d > 1e-4 && d < 5) ball.rotateOnWorldAxis(tmpV.set(dz / d, 0, -dx / d), d / BR);
+  }
+  R.prevBall = ballPos.clone();
+
+  // Trail: where the ball was over the last ~0.45 s, shown when it moves fast.
+  const back = sampleAt(R.tracks.ball, t - 0.1, ['x', 'y', 'z'], ['z'], {});
+  const fast = Math.hypot(b.x - back.x, b.y - back.y, b.z - back.z) / 0.1 > 9;
+  R.trail.forEach((s, i) => {
+    const q = sampleAt(R.tracks.ball, t - (i + 1) * 0.025, ['x', 'y', 'z'], ['z'], {});
+    s.position.copy(toWorld(q.x, q.y, Math.max(0, q.z) + BR));
+    const k = 1 - i / R.trail.length;
+    s.scale.setScalar(BR * 4.5 * k);
+    s.material.opacity = fast && t > 0.1 ? 0.55 * k : 0;
+  });
+
+  // Ring under the player who has the ball (closest, within 1.3 m, ball low).
+  let best = null, bd = 1.3;
+  actors.forEach(a => { const d = Math.hypot(a.root.position.x - ballPos.x, a.root.position.z - ballPos.z); if (d < bd) { bd = d; best = a; } });
+  const on = best && b.z < 1;
+  R.carrier.visible = !!on;
+  if (on) { R.carrier.position.set(best.root.position.x, 0.03, best.root.position.z); R.carrier.material.opacity = 0.85; }
+
+  // Annotations.
+  R.ctx.show = showAnno ? 1 : 0;
+  R.updaters.forEach(u => u(t, now));
+  const cap = showAnno && R.ctx.captions.filter(c => t >= c.start && t <= c.end).pop();
+  if (cap && capEl.textContent !== cap.text) capEl.textContent = cap.text;
+  capEl.classList.toggle('show', !!cap);
+
+  // Score, goal banner and clock.
+  const done = R.goals.filter(g => g.t <= t);
+  const h = done.filter(g => g.team === 'home').length;
+  scoreEl.textContent = `${h} – ${done.length - h}`;
+  goalEl.classList.toggle('show', done.some(g => t - g.t < 1.8));
   clockEl.textContent = `${t.toFixed(1).replace('.', ',')} s`;
 }
 
 // ============================================================
-// 8. CAMERAS — each preset says where the camera stands and what it
+// 9. CAMERAS — each preset says where the camera stands and what it
 //    looks at. The real camera glides towards the preset, so switching
 //    views is a smooth move instead of a jump.
 // ============================================================
-const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 500);
-const goalSide = (() => {   // the goal the action ends in: nearest to the ball's last position
-  const last = tracks.ball[tracks.ball.length - 1];
-  return last.x > L / 2 ? 'right' : 'left';
-})();
-const gkId = keepers.home.side === goalSide ? keepers.home.id : keepers.away.id;
-
 const PRESETS = {
   // Broadcast camera: high in the main stand at the halfway line, it pans to follow the ball.
-  tv: () => ({ pos: new THREE.Vector3(0, 34, W / 2 + 46), look: new THREE.Vector3(ballPos.x * 0.9, 0, ballPos.z * 0.5 - 4), fov: camera.aspect < 1 ? 46 : 30 }),  // wider lens on a vertical screen
+  tv: () => ({ pos: new THREE.Vector3(R.ballPos.x * 0.25, 32, W / 2 + 46), look: new THREE.Vector3(R.ballPos.x * 0.9, 0, R.ballPos.z * 0.5 - 3), fov: camera.aspect < 1 ? 50 : 30 }),
+  // Behind the ball, low, looking towards the goal being attacked.
+  follow: () => {
+    const d = R.attackDir, b = R.ballPos;
+    const side = camera.aspect < 1 ? 3 : 9;            // on a vertical screen, stay right behind the ball
+    return { pos: new THREE.Vector3(b.x - d * 17, 7.5, b.z + side), look: new THREE.Vector3(b.x + d * 9, 0.8, b.z - 1), fov: camera.aspect < 1 ? 62 : 45 };
+  },
   // Straight above the centre spot, high enough for the whole pitch to fit.
   top: () => {
     const half = THREE.MathUtils.degToRad(40 / 2);
@@ -491,18 +1066,16 @@ const PRESETS = {
   },
   // From the defending goalkeeper's eyes, looking at the ball.
   gk: () => {
-    const k = actors.get(gkId).position;
-    return { pos: new THREE.Vector3(k.x, 1.75, k.z), look: ballPos.clone(), fov: 65 };
+    const k = R.actors.get(R.gkId)?.root.position || new THREE.Vector3(R.attackDir * L / 2, 0, 0);
+    return { pos: new THREE.Vector3(k.x, 1.75, k.z), look: R.ballPos.clone(), fov: 65 };
   },
 };
 
-let camMode = 'tv';
+let camMode = 'tv', firstFrame = true, camFov = 30;
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
-let camFov = 30, firstFrame = true;
-
 function updateCamera(dt) {
   const p = PRESETS[camMode]();
-  const k = firstFrame ? 1 : 1 - Math.exp(-dt * 4);   // frame-rate independent smoothing
+  const k = firstFrame ? 1 : 1 - Math.exp(-dt * 3.5);   // frame-rate independent smoothing
   firstFrame = false;
   camPos.lerp(p.pos, k); camLook.lerp(p.look, k);
   camFov += (p.fov - camFov) * k;
@@ -510,26 +1083,26 @@ function updateCamera(dt) {
   camera.fov = camFov;
   camera.updateProjectionMatrix();
   camera.lookAt(camLook);
-  actors.get(gkId).visible = camMode !== 'gk';         // don't see the inside of his head
+  const gk = R.actors.get(R.gkId);
+  if (gk) gk.root.visible = camMode !== 'gk';          // don't see the inside of his head
 }
 
 // ============================================================
-// 9. PLAYBACK + UI — the clock, the buttons, the render loop.
+// 10. PLAYBACK + UI — the clock, freeze-frames, slow motion, buttons.
 // ============================================================
-const playBtn = document.getElementById('play');
-const timeEl = document.getElementById('time');
-const speedEl = document.getElementById('speed');
-const scoreEl = document.getElementById('sc');
-const goalEl = document.getElementById('goal');
-const clockEl = document.getElementById('clock');
-document.getElementById('hname').textContent = replay.teams.home.name;
-document.getElementById('aname').textContent = replay.teams.away.name;
-document.getElementById('src').textContent = document.getElementById('replay').textContent.trim();
-timeEl.max = DURATION;
+const playBtn = $('play'), timeEl = $('time'), speedEl = $('speed'), scoreEl = $('sc');
+const goalEl = $('goal'), clockEl = $('clock'), capEl = $('cap'), badgeEl = $('badge');
+let t = 0, playing = false, hold = 0, showAnno = true, showNumbers = true;
 
-let t = 0, playing = false;
+function seek(v) {
+  t = clamp(v, 0, R.duration);
+  hold = 0;
+  // Freezes after the new time will trigger again; earlier ones won't.
+  R.ctx.freezes.forEach(f => f.done = f.t < t - 1e-6);
+  timeEl.value = t;
+}
 function setPlaying(on) {
-  if (on && t >= DURATION) t = 0;                       // replay from the start
+  if (on && t >= R.duration) seek(0);                  // replay from the start
   playing = on;
   playBtn.textContent = on ? '❚❚ Pause' : '▶ Lecture';
 }
@@ -537,14 +1110,38 @@ function setCam(mode) {
   camMode = mode;
   document.querySelectorAll('[data-cam]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cam === mode));
 }
+const toggle = (btn, fn) => btn.addEventListener('click', () => {
+  const on = btn.getAttribute('aria-pressed') !== 'true';
+  btn.setAttribute('aria-pressed', on); fn(on);
+});
+toggle($('tAnn'), on => showAnno = on);
+toggle($('tNum'), on => showNumbers = on);
+toggle($('tVert'), on => { stage.classList.toggle('vert', on); });
 playBtn.addEventListener('click', () => setPlaying(!playing));
-timeEl.addEventListener('input', () => { t = +timeEl.value; setPlaying(false); });
+timeEl.addEventListener('input', () => { seek(+timeEl.value); setPlaying(false); });
 document.querySelectorAll('[data-cam]').forEach(b => b.addEventListener('click', () => setCam(b.dataset.cam)));
 addEventListener('keydown', e => {
   if (e.target.closest('select,input')) return;
   if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
-  const cams = { Digit1: 'tv', Digit2: 'top', Digit3: 'gk' };
+  const cams = { Digit1: 'tv', Digit2: 'follow', Digit3: 'top', Digit4: 'gk' };
   if (cams[e.code]) setCam(cams[e.code]);
+  if (e.code === 'KeyA') $('tAnn').click();
+  if (e.code === 'KeyV') $('tVert').click();
+});
+// Open another replay.json from the computer.
+$('file').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('err').textContent = '';
+  try {
+    const data = JSON.parse(await f.text());
+    if (!Array.isArray(data.frames) || !data.frames.length || !data.frames[0].ball || !data.frames[0].players) throw new Error('il faut une liste "frames" avec "ball" et "players"');
+    load(data);
+    $('src').textContent = JSON.stringify(data, null, 1);
+    setPlaying(false);
+  } catch (err) {
+    $('err').textContent = `Ce fichier n'a pas pu être lu : ${err.message}`;
+  }
+  e.target.value = '';
 });
 
 function resize() {
@@ -552,25 +1149,47 @@ function resize() {
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
 }
-const ro = new ResizeObserver(resize);
-ro.observe(stage);
-resize();
+new ResizeObserver(resize).observe(stage);
 
 let prev = performance.now();
 function loop(now) {
   const dt = Math.min(0.1, (now - prev) / 1000);
   prev = now;
+  let frozen = false;
   if (playing) {
-    t += dt * +speedEl.value;
-    if (t >= DURATION) { t = DURATION; setPlaying(false); }
+    if (hold > 0) { hold -= dt; frozen = true; }
+    else {
+      const slow = R.ctx.slowmos.find(s => t >= s.start && t < s.end);
+      let nt = t + dt * +speedEl.value * (slow ? slow.rate || 0.5 : 1);
+      const fz = R.ctx.freezes.find(f => !f.done && f.t >= t && f.t <= nt);
+      if (fz) { nt = fz.t; hold = fz.duration; fz.done = true; }
+      t = nt;
+      if (t >= R.duration) { t = R.duration; setPlaying(false); }
+    }
     timeEl.value = t;
   }
-  updateScene(t);
+  const slowNow = playing && !frozen && R.ctx.slowmos.find(s => t >= s.start && t < s.end);
+  badgeEl.textContent = frozen ? 'ARRÊT SUR IMAGE' : slowNow ? 'RALENTI' : badgeEl.textContent;
+  badgeEl.classList.toggle('show', showAnno && (frozen || !!slowNow));
+  updateScene(t, dt, now / 1000);
   updateCamera(dt);
-  renderer.render(scene, camera);
+  renderer.render(R.scene, camera);
   requestAnimationFrame(loop);
 }
-requestAnimationFrame(loop);
+
+// Wait for the fonts (the boards and labels are drawn with them), then start.
+const fontsReady = Promise.race([
+  Promise.all([document.fonts.load('800 40px "Barlow Condensed"'), document.fonts.load('700 40px "Barlow Condensed"')]),
+  new Promise(r => setTimeout(r, 2500)),
+]);
+fontsReady.catch(() => {}).then(() => {
+  const text = $('replay').textContent;
+  $('src').textContent = text.trim();
+  load(JSON.parse(text));
+  $('loading').remove();
+  resize();
+  requestAnimationFrame(loop);
+});
 }
 </script>
 </body>

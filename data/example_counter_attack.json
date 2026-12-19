@@ -47,5 +47,18 @@
     {"t":8.8,"ball":[106.5,31.4,0.0],"players":[{"id":"H1","team":"home","x":13.83,"y":34.0},{"id":"H2","team":"home","x":45.73,"y":14.93},{"id":"H3","team":"home","x":49.73,"y":52.13},{"id":"H4","team":"home","x":43.73,"y":36.07},{"id":"H5","team":"home","x":37.57,"y":30.94},{"id":"H6","team":"home","x":62.62,"y":34.0},{"id":"H8","team":"home","x":69.38,"y":32.92},{"id":"H10","team":"home","x":92.0,"y":29.44},{"id":"H7","team":"home","x":95.22,"y":20.11},{"id":"H9","team":"home","x":96.45,"y":19.7},{"id":"H11","team":"home","x":94.3,"y":26.2},{"id":"A1","team":"away","x":104.38,"y":32.42},{"id":"A2","team":"away","x":88.7,"y":42.4},{"id":"A3","team":"away","x":85.78,"y":27.78},{"id":"A4","team":"away","x":91.8,"y":34.1},{"id":"A5","team":"away","x":89.8,"y":40.1},{"id":"A6","team":"away","x":76.46,"y":37.0},{"id":"A8","team":"away","x":62.62,"y":45.08},{"id":"A10","team":"away","x":53.69,"y":40.0},{"id":"A7","team":"away","x":55.69,"y":55.08},{"id":"A11","team":"away","x":54.62,"y":20.92},{"id":"A9","team":"away","x":49.69,"y":32.0}]},
     {"t":9.0,"ball":[106.5,31.4,0.0],"players":[{"id":"H1","team":"home","x":14.0,"y":34.0},{"id":"H2","team":"home","x":46.0,"y":15.0},{"id":"H3","team":"home","x":50.0,"y":52.0},{"id":"H4","team":"home","x":44.0,"y":36.0},{"id":"H5","team":"home","x":38.0,"y":31.0},{"id":"H6","team":"home","x":63.0,"y":34.0},{"id":"H8","team":"home","x":70.0,"y":33.0},{"id":"H10","team":"home","x":93.0,"y":28.0},{"id":"H7","team":"home","x":96.0,"y":20.0},{"id":"H9","team":"home","x":97.0,"y":18.0},{"id":"H11","team":"home","x":95.0,"y":24.0},{"id":"A1","team":"away","x":104.4,"y":32.4},{"id":"A2","team":"away","x":89.0,"y":42.0},{"id":"A3","team":"away","x":86.0,"y":28.0},{"id":"A4","team":"away","x":92.0,"y":34.0},{"id":"A5","team":"away","x":90.0,"y":40.0},{"id":"A6","team":"away","x":77.0,"y":37.0},{"id":"A8","team":"away","x":63.0,"y":45.0},{"id":"A10","team":"away","x":54.0,"y":40.0},{"id":"A7","team":"away","x":56.0,"y":55.0},{"id":"A11","team":"away","x":55.0,"y":21.0},{"id":"A9","team":"away","x":50.0,"y":32.0}]}
   ],
-  "annotations": [{"type": "arrow", "from": [38.6, 29.6], "to": [65.9, 57.0], "start": 2.0, "end": 3.8}, {"type": "arrow", "from": [56.0, 32.0], "to": [89.0, 37.0], "start": 3.8, "end": 6.4}]
+  "annotations": [
+    {"type": "text", "text": "H4 récupère le ballon", "start": 0.4, "end": 1.9},
+    {"type": "highlight", "player": "H4", "label": "Récupération", "start": 0.4, "end": 1.9},
+    {"type": "text", "text": "Le renversement vers l'espace libre", "start": 2.0, "end": 3.8},
+    {"type": "zone", "shape": "circle", "center": [66, 56], "radius": 7, "label": "Espace libre", "start": 1.8, "end": 3.8},
+    {"type": "lane", "from": "H8", "to": "H11", "start": 1.6, "end": 2.6},
+    {"type": "freeze", "t": 2.2, "duration": 1.6},
+    {"type": "arrow", "style": "pass", "from": [38.6, 29.6], "to": [65.9, 57.0], "curve": -0.12, "start": 1.8, "end": 3.8},
+    {"type": "arrow", "style": "run", "from": [56.0, 32.0], "to": [89.0, 37.0], "start": 3.6, "end": 6.4},
+    {"type": "arrow", "style": "run", "from": [65.9, 57.0], "to": [84.0, 50.4], "curve": 0.1, "start": 3.6, "end": 5.9},
+    {"type": "text", "text": "Appel de H9, frappe en une touche", "start": 4.2, "end": 7.6},
+    {"type": "highlight", "player": "H9", "label": "Finition", "start": 5.4, "end": 7.6},
+    {"type": "slowmo", "start": 5.6, "end": 7.2, "rate": 0.4}
+  ]
 }
