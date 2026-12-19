@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Match footage stays local (never committed)
+clips/
+*.mp4
+*.mkv
+*.mov
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
