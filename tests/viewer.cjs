@@ -16,12 +16,12 @@ async function run() {
     page.on('console', e => { if(e.type()==='error') errors.push(e.text()); });
     // Drive the real animation loop with explicit timestamps, keeping the
     // instrumentation out of the shipped HTML.
-    await page.setContent(html.replace('let prev = performance.now();',`
+    await page.setContent(html.replace('let prev = performance.now(),',`
       const pending=[];
       window.requestAnimationFrame = cb=>pending.push(cb);
       window.inspectScene = () => ({R, camera, renderer, updateScene, seek, setPlaying, t, hold});
       window.tick = () => pending.shift()(prev+100);
-      let prev = performance.now();`));
+      let prev = performance.now(),`));
     await page.waitForFunction(()=>window.inspectScene?.().R!==undefined && !document.getElementById('loading'),null,{polling:100});
     assert.deepEqual(errors,[]);
     const stats = await page.evaluate(()=>{

@@ -1582,14 +1582,9 @@ new ResizeObserver(resize).observe(stage);
 
 let dirty = true;
 $('subject').addEventListener('change', () => { dirty = firstFrame = true; });
-let prev = performance.now();
-function loop(now) {
-  const dt = Math.min(0.1, (now - prev) / 1000);
-  prev = now;
-  if (!dirty && !playing) {
-    requestAnimationFrame(loop);
-    return;
-  }
+// One frame: advance the replay clock by dt real seconds, then draw.
+// The live loop and the video export (engine/export_video.py) both use it.
+function step(dt) {
   let frozen = false;
   if (playing) {
     if (hold > 0) { hold -= dt; frozen = true; }
@@ -1609,8 +1604,28 @@ function loop(now) {
   updateScene(t);
   dirty = updateCamera(dt);
   renderer.render(R.scene, camera);
+}
+
+let prev = performance.now(), manualClock = false;
+function loop(now) {
+  if (manualClock) return;                 // the exporter drives step() itself
+  const dt = Math.min(0.1, (now - prev) / 1000);
+  prev = now;
+  if (dirty || playing) step(dt);
   requestAnimationFrame(loop);
 }
+
+// Hooks for engine/export_video.py: stop the real-time loop and render
+// frame by frame at a fixed step, so a slow computer still gives a smooth video.
+window.foot3d = {
+  startExport() {
+    manualClock = true;
+    renderer.setPixelRatio(devicePixelRatio);   // full 1080x1920, not capped
+    resize();
+  },
+  step, seek, setPlaying, setCam,
+  get playing() { return playing; },
+};
 
 // Wait for the fonts (the boards and labels are drawn with them), then start.
 const fontsReady = Promise.race([

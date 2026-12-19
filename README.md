@@ -20,6 +20,24 @@ Open `engine/index.html` in Chrome, Edge or Firefox (WebGL on). The page loads t
 
 The engine replays recorded positions. Running, footwork and kicking motions are visual estimates; the data still drives where each player is.
 
+### Export a video
+
+`engine/export_video.py` renders the action frame by frame and writes a vertical 1080×1920 MP4 (H.264, 30 fps), with the score, captions, freeze-frames and slow motion. Once, in the virtual environment:
+
+```sh
+pip install -r requirements.txt
+playwright install chromium
+```
+
+Then, from the repo root:
+
+```sh
+python engine/export_video.py                                   # example action, broadcast camera
+python engine/export_video.py data/my_action.json -o videos/my_action.mp4 --camera field --subject H9
+```
+
+Options: `--camera tv|follow|top|gk|field`, `--subject` (player for the field camera), `--fps`, `--no-annotations`, `--no-numbers`. Expect a few minutes for a 15-second clip: each frame is rendered and captured one by one, so the result stays smooth on any computer.
+
 ### Development
 
 From the repo root, rebuild the page after changing `engine/template.html` or `engine/src/` (Python 3.9+):
@@ -81,7 +99,7 @@ Each phase ends with a concrete result you can see.
 - [x] Camera presets: broadcast view, top view, goalkeeper view, follow-the-ball, player-level tracking
 - [x] Annotations: arrows, highlighted zones, passing lanes, freeze-frame, slow motion
 - [x] Articulated players with footwork (inverse kinematics) and kicking motions
-- [ ] Export as a vertical 1080×1920 video, in sync with the annotations
+- [x] Export as a vertical 1080×1920 video, in sync with the annotations
 - [ ] Check receptions, dribbles and dives on more than one action
 
 **Done when:** a hand-written 10-second action plays in 3D and exports as a video.
@@ -200,7 +218,7 @@ foot3d/
 
 - **Vision:** Python, OpenCV, a YOLO-family detector, ByteTrack, NumPy
 - **3D:** JavaScript, three.js
-- **Video:** ffmpeg
+- **Video:** Playwright (headless Chromium) + ffmpeg
 
 ## Resources
 

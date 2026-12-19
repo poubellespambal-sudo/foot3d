@@ -25,3 +25,10 @@
 - Poses and ball spin are the same after seeking (no drift when scrubbing).
 - Engine split into modules in `engine/src/`, optional offline build, Chromium tests in `tests/`. The example JSON is unchanged.
 - Bug found: a first kick detector mistook H11's first touch at 3.6 s for a strike. Also checking that the ball moves away after the contact fixed it. The test now checks the three strikes kept, at 2.2 s, 5.8 s and 6.4 s.
+
+## 2026-12-20 — Phase 1: video export
+
+- `engine/export_video.py` opens the engine in a hidden Chromium (Playwright), stops its real-time loop, steps the replay by exactly 1/30 s, screenshots the 9:16 stage and pipes each PNG to ffmpeg. Output: 1080×1920 H.264 MP4.
+- Why frame by frame: a screen recording drops frames when the computer is slow. Here every frame is rendered, however long it takes.
+- The page's frame code moved into a `step(dt)` function, shared by the live loop and the exporter.
+- Next: Phase 2, the manual editor, and the first real action.
