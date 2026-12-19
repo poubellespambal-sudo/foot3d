@@ -1,0 +1,26 @@
+# foot3d engine architecture
+
+## How the page is built
+
+`engine/build.py` replaces each `/* include: file.js */` comment in `engine/template.html` with that file from `engine/src/`, then inserts the replay JSON (escaped). The result, `engine/index.html`, is committed. All scripts share one scope so the page works when opened straight from disk. The `--offline` option also embeds three.js r128 and its licence.
+
+## Who does what
+
+| File in `engine/src/` | Role |
+| --- | --- |
+| `config.js` | Skeleton sizes, cadence limits, kick timing windows, ball radius, shadow budget. |
+| `tracks.js` | Sorts samples, binary search, position interpolation, running-phase accumulation. |
+| `athlete.js` | Articulated mesh per player, joint weights, printed shirts, accessories, contact shadows. |
+| `motion.js` | Pose at a given time, leg inverse kinematics, kick detection, ball spin. |
+| `pitch.js` | Pitch texture, fibres, wear, lines, corner flags, grass blades near the camera. |
+| `stadium.js` | Stand rings, boxes, lighting, LED boards, sky. |
+| `camera.js` | Five camera presets, transitions, label visibility, apparent ball size. |
+| `annotations.js` | Tactical annotations and freeze / slow-motion windows. |
+
+The template runs playback, controls, goals, loading and freeing resources. The camera follows positions without changing the tracks. Replay coordinates are in metres; the three.js world is `(x − length/2, z, width/2 − y)`. A player's front is its local +Z axis.
+
+## Rendering and checks
+
+Poses depend on replay time only; only camera transitions use real time. Near the camera the ball keeps its real 11 cm radius; far views enlarge it so its path stays readable. 3D grass blades are only used in low views. One light casts shadows, and rendering stops while paused once the camera has settled.
+
+`tests/viewer.cjs` instruments an in-memory copy of the offline build. It checks the pose after seeking back, foot contact, the strikes, the five cameras, the score, playback effects, portrait mode and reloading. Software rendering catches WebGL errors; it does not tell how smooth it will be on a given GPU.

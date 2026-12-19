@@ -1,19 +1,34 @@
-"""Embed a replay.json into the engine page.
-
-The engine is one self-contained HTML file (so it opens with a double-click
-and can be shared as a single page). This script copies template.html and
-puts the replay data inside it.
-
-Usage: python engine/build.py data/example_counter_attack.json
-"""
+"""Assemble the replay viewer with Python 3, without a JS bundler."""
+import argparse
 import json
-import pathlib
-import sys
+from pathlib import Path
+import re
 
-here = pathlib.Path(__file__).parent
-replay_path = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else here.parent / "data" / "example_counter_attack.json")
-text = replay_path.read_text(encoding="utf-8")
-json.loads(text)  # fail early if the file is not valid JSON
-page = (here / "template.html").read_text(encoding="utf-8").replace("__REPLAY_JSON__", text.strip())
-(here / "index.html").write_text(page, encoding="utf-8")
-print(f"engine/index.html built with {replay_path.name}")
+HERE = Path(__file__).resolve().parent
+SAMPLE = HERE.parent / "data" / "example_counter_attack.json"
+
+
+def build(replay=SAMPLE, offline=None):
+    text = replay.read_text(encoding="utf-8").strip()
+    json.loads(text)
+    template = (HERE / "template.html").read_text(encoding="utf-8")
+    page = re.sub(r"/\* include: ([\w-]+\.js) \*/",
+                  lambda m: (HERE / "src" / m[1]).read_text(encoding="utf-8"), template)
+    if offline:
+        three = (offline / "build" / "three.min.js").read_text(encoding="utf-8")
+        license_text = (offline / "LICENSE").read_text(encoding="utf-8")
+        page = re.sub(r'^<link [^>]+>\n', '', page, flags=re.MULTILINE)
+        page = re.sub(r'<script src="[^"]+/three.min.js"></script>',
+                      lambda _: f"<script>/*{license_text}*/\n{three}\n</script>", page)
+    # A caption may legitimately contain HTML, including a closing script tag.
+    return page.replace("__REPLAY_JSON__", text.replace("<", r"\u003c"))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("replay", type=Path, nargs="?", default=SAMPLE)
+    parser.add_argument("-o", "--output", type=Path, default=HERE / "index.html")
+    parser.add_argument("--offline", type=Path, help="Local three@0.128.0 package directory")
+    args = parser.parse_args()
+    args.output.write_text(build(args.replay, args.offline), encoding="utf-8")
+    print(f"{args.output} built with {args.replay.name}")

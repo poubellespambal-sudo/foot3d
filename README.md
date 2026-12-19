@@ -8,6 +8,58 @@ foot3d takes a short broadcast clip of a football action, works out where every 
 
 ---
 
+## Run the replay
+
+Open `engine/index.html` in Chrome, Edge or Firefox (WebGL on). The page loads three.js r128 from the Internet. No server and no Python are needed to watch an action.
+
+- **Space** plays or pauses. Drag the slider to replay a moment.
+- **1 to 5** switch between the broadcast, ball, top, goalkeeper and field-level cameras.
+- **Terrain** (field camera) follows the player picked in the list. On the example, follow H11 around 5.8 s, then H9 around 6.4 s. Speed 0.25× helps to inspect a strike.
+- **A** hides annotations and visual aids. **V** switches to the 9:16 framing. Shirt numbers stay printed when the floating labels are hidden.
+- **Ouvrir un replay.json** loads another local action in the format below.
+
+The engine replays recorded positions. Running, footwork and kicking motions are visual estimates; the data still drives where each player is.
+
+### Export a video
+
+`engine/export_video.py` renders the action frame by frame and writes a vertical 1080×1920 MP4 (H.264, 30 fps), with the score, captions, freeze-frames and slow motion. Once, in the virtual environment:
+
+```sh
+pip install -r requirements.txt
+playwright install chromium
+```
+
+Then, from the repo root:
+
+```sh
+python engine/export_video.py                                   # example action, broadcast camera
+python engine/export_video.py data/my_action.json -o videos/my_action.mp4 --camera field --subject H9
+```
+
+Options: `--camera tv|follow|top|gk|field`, `--subject` (player for the field camera), `--fps`, `--no-annotations`, `--no-numbers`. Expect a few minutes for a 15-second clip: each frame is rendered and captured one by one, so the result stays smooth on any computer.
+
+### Development
+
+From the repo root, rebuild the page after changing `engine/template.html` or `engine/src/` (Python 3.9+):
+
+```sh
+python engine/build.py
+python engine/build.py data/example_counter_attack.json -o demo.html
+```
+
+To build a fully standalone file and run the Chromium tests, use Node.js and npm. `--offline` embeds three.js and its licence, and uses system fonts.
+
+```sh
+npm install --no-save --package-lock=false three@0.128.0 playwright
+npx playwright install chromium
+python engine/build.py --offline node_modules/three -o Foot3D-Replay.html
+node tests/viewer.cjs Foot3D-Replay.html
+```
+
+The `CHROMIUM` environment variable can point to a local Chromium executable. The tests use the bundled counter-attack.
+
+See also [ARCHITECTURE.md](ARCHITECTURE.md) (how the engine is organised) and [TODO.md](TODO.md) (known issues).
+
 ## How it works
 
 ```
@@ -44,9 +96,11 @@ Each phase ends with a concrete result you can see.
 - [x] Pitch to scale (105 × 68 m) in three.js, in a night stadium (shadows, stands, floodlights)
 - [x] Players and ball loaded from a `replay.json` file (format below), with running animation
 - [x] Smooth movement between keyframes (Catmull-Rom interpolation)
-- [x] Camera presets: broadcast view, top view, goalkeeper view, follow-the-ball
+- [x] Camera presets: broadcast view, top view, goalkeeper view, follow-the-ball, player-level tracking
 - [x] Annotations: arrows, highlighted zones, passing lanes, freeze-frame, slow motion
-- [ ] Export as a vertical 1080×1920 video
+- [x] Articulated players with footwork (inverse kinematics) and kicking motions
+- [x] Export as a vertical 1080×1920 video, in sync with the annotations
+- [ ] Check receptions, dribbles and dives on more than one action
 
 **Done when:** a hand-written 10-second action plays in 3D and exports as a video.
 
@@ -96,7 +150,8 @@ Each phase ends with a concrete result you can see.
 **Done when:** clip in → 3D replay out, with only light manual fixes.
 
 ### Phase 8 — Extras
-- [ ] Body poses instead of simple figures
+- [x] Procedural body poses, printed kits and goalkeeper reactions
+- [ ] Poses tracked from real footage
 - [ ] Automatic camera direction
 - [ ] Side-by-side: broadcast clip vs 3D replay
 
@@ -163,7 +218,7 @@ foot3d/
 
 - **Vision:** Python, OpenCV, a YOLO-family detector, ByteTrack, NumPy
 - **3D:** JavaScript, three.js
-- **Video:** ffmpeg
+- **Video:** Playwright (headless Chromium) + ffmpeg
 
 ## Resources
 

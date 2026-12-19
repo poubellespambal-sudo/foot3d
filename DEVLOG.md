@@ -1,15 +1,10 @@
-\# Dev log
+# Dev log
 
+## 2026-12-19 — Phase 0
 
-
-\## 2026-12-19 — Phase 0
-
-\- Created the GitHub repo and the README with the roadmap.
-
-\- Pushed the first 3D replay engine prototype (engine/) and an example action (data/).
-
-\- Next: Python virtual environment, then Phase 1.
-
+- Created the GitHub repo and the README with the roadmap.
+- Pushed the first 3D replay engine prototype (engine/) and an example action (data/).
+- Next: Python virtual environment, then Phase 1.
 
 ## 2026-12-19 — Phase 1: a better-looking engine
 
@@ -20,3 +15,20 @@
 - New annotations: highlight, zone, passing lane, caption, freeze-frame, slow motion (see the README table).
 - The engine page is now built from `engine/template.html` with `python engine/build.py data/<file>.json`. A button also opens any replay.json from the computer.
 - Next: export the replay as a 1080×1920 video.
+
+## 2026-12-20 — Phase 1: animation and rendering
+
+- Articulated players: shirts with printed numbers, studs, goalkeeper gloves.
+- Feet placed on the grass with inverse kinematics; wind-up and follow-through on kicks; the goalkeeper's arm reaches toward the shot.
+- Two-tier stadium with boxes and floodlights, multi-scale grass, worn goalmouths.
+- New field-level camera that follows a chosen player; tighter broadcast framing.
+- Poses and ball spin are the same after seeking (no drift when scrubbing).
+- Engine split into modules in `engine/src/`, optional offline build, Chromium tests in `tests/`. The example JSON is unchanged.
+- Bug found: a first kick detector mistook H11's first touch at 3.6 s for a strike. Also checking that the ball moves away after the contact fixed it. The test now checks the three strikes kept, at 2.2 s, 5.8 s and 6.4 s.
+
+## 2026-12-20 — Phase 1: video export
+
+- `engine/export_video.py` opens the engine in a hidden Chromium (Playwright), stops its real-time loop, steps the replay by exactly 1/30 s, screenshots the 9:16 stage and pipes each PNG to ffmpeg. Output: 1080×1920 H.264 MP4.
+- Why frame by frame: a screen recording drops frames when the computer is slow. Here every frame is rendered, however long it takes.
+- The page's frame code moved into a `step(dt)` function, shared by the live loop and the exporter.
+- Next: Phase 2, the manual editor, and the first real action.
