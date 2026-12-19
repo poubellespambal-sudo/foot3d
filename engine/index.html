@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>foot3d — prototype du replay 3D</title>
+<title>Foot3D · Replay tactique</title>
 <meta name="claude:search" content="Moteur de replay de football en 3D, de nuit dans un stade : 22 joueurs animés qui courent et un ballon qui roule rejouent une contre-attaque inventée, avec flèches de course et de passe, zones, joueurs surlignés, sous-titres, arrêt sur image et ralenti. On lance l'action, on la fait défiler, on change de caméra (télé, suivi du ballon, dessus, gardien) et on passe en format vertical 9:16. Ressemble à une palette tactique de télé ou à un replay de jeu vidéo de foot.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
@@ -17,7 +17,7 @@ h1{font:800 clamp(32px,5vw,48px)/1.05 "Barlow Condensed",Inter,sans-serif;margin
 header p{margin:0;color:var(--mute);font-size:15px}
 main{max-width:1240px;margin:0 auto;padding:0 16px 32px}
 #stage{position:relative;height:min(66vh,660px);min-height:320px;border-radius:14px;overflow:hidden;background:#05080f;margin-inline:auto}
-#stage.vert{height:auto;aspect-ratio:9/16;width:min(100%,calc(min(80vh,820px)*9/16))}
+#stage.vert{height:auto;min-height:0;aspect-ratio:9/16;width:min(100%,calc(min(80vh,820px)*9/16))}
 #stage canvas{display:block;width:100%;height:100%}
 #stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.35))}
 .hud{position:absolute;z-index:2;color:#fff;font-family:Inter,sans-serif}
@@ -41,6 +41,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,.file:focus-within
 button[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on)}
 #time{flex:1 1 220px;accent-color:var(--home);height:44px}
 label{color:var(--mute);font-size:14px;display:flex;align-items:center;gap:8px}
+[hidden]{display:none!important}
 select{font-size:16px;padding:0 10px}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
 #err{color:#dc2626;font-size:14px;margin:6px 2px 0}
@@ -48,13 +49,23 @@ select{font-size:16px;padding:0 10px}
 details{margin-top:20px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 summary{cursor:pointer;font-weight:600;min-height:28px}
 pre{overflow:auto;max-height:340px;font:13px/1.45 ui-monospace,Menlo,monospace;margin:10px 0 0}
+#stage.vert #badge{top:60px;font-size:13px}
+#stage.vert #cap{font-size:18px}
+#stage.vert #bug,#stage.vert #clock,#stage.vert #sc{font-size:14px}
+#stage.vert #bug span{padding:7px 6px}
+#stage.vert #bug span span{max-width:62px;overflow:hidden}
+@media(max-width:600px){
+  header{padding:12px 10px 8px}header h1{font-size:24px}header p{font-size:12px}
+  main{padding-inline:8px}.bar{padding:7px;gap:6px}button,.file{font-size:13px;padding:0 10px}
+  #badge{top:60px;font-size:13px}#cap{font-size:17px}
+}
 @media(prefers-reduced-motion:reduce){#goal,#cap,#badge{transition:none}}
 </style>
 </head>
 <body>
 <header>
   <h1 id="title">Contre-attaque en 3D</h1>
-  <p>Moteur foot3d, phase 1. Action inventée pour tester le moteur.</p>
+  <p>FOOT3D  /  Replay tactique</p>
 </header>
 <main>
   <div id="stage" aria-label="Replay 3D de l'action">
@@ -83,6 +94,8 @@ pre{overflow:auto;max-height:340px;font:13px/1.45 ui-monospace,Menlo,monospace;m
       <button type="button" data-cam="follow" aria-pressed="false">Suivi du ballon</button>
       <button type="button" data-cam="top" aria-pressed="false">Vue du dessus</button>
       <button type="button" data-cam="gk" aria-pressed="false">Vue du gardien</button>
+      <button type="button" data-cam="field" aria-pressed="false">Terrain</button>
+      <select id="subject" aria-label="Joueur suivi" hidden></select>
     </div>
     <div class="seg" role="group" aria-label="Affichage">
       <button type="button" id="tAnn" aria-pressed="true">Annotations</button>
@@ -92,7 +105,7 @@ pre{overflow:auto;max-height:340px;font:13px/1.45 ui-monospace,Menlo,monospace;m
     <label class="file">Ouvrir un replay.json<input id="file" type="file" accept=".json,application/json"></label>
   </div>
   <p id="err" role="alert"></p>
-  <p class="keys">Clavier : Espace pour lecture/pause, 1 à 4 pour les caméras, A pour les annotations, V pour le format vertical.</p>
+  <p class="keys">Clavier : Espace pour lecture/pause, 1 à 5 pour les caméras, A pour les annotations, V pour le format vertical.</p>
 
   <details>
     <summary>Voir le replay.json chargé</summary>
@@ -200,8 +213,32 @@ function rng(seed) {
 // 2. RENDERER — created once. Tone mapping (ACES, like in films and games)
 //    and soft shadows are what make the scene look "lit" instead of flat.
 // ============================================================
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// Distances in metres, times in replay seconds.
+const ART = Object.freeze({
+  thigh: 0.455, shin: 0.435, ankleHeight: 0.088,
+  maxCadence: 2.35, // complete strides / second
+  kickLead: 0.28, kickFollow: 0.34, kickRange: 1.18,
+  ballRadius: 0.11, shadowSize: 2048, pixelRatioCap: 2,
+});
+const mix = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => {
+  const u = clamp((x - a) / (b - a), 0, 1);
+  return u * u * (3 - 2 * u);
+};
+const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+function initRenderer() {
+  try {
+    return new THREE.WebGLRenderer({antialias:true});
+  } catch (error) {
+    $('loading').textContent = window.THREE
+      ? 'WebGL indisponible. Vérifie que l’accélération graphique est activée.'
+      : 'Three.js n’a pas pu être chargé. Vérifie ta connexion ou utilise la version hors ligne.';
+    throw error;
+  }
+}
+const renderer = initRenderer();
+renderer.setPixelRatio(Math.min(devicePixelRatio, ART.pixelRatioCap));
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
@@ -269,7 +306,7 @@ const ballTex = canvasTex(1024, 512, (g, w, h) => {
 //    one sorted list of samples per player, plus one for the ball.
 // ============================================================
 function buildTracks(data) {
-  const players = new Map();          // id -> { team, samples: [{t, x, y, d}] }
+  const players = new Map();          // id -> { team, samples: [{t, x, y, phase}] }
   const ball = [];                    // [{t, x, y, z}]
   for (const f of data.frames) {
     ball.push({ t: f.t, x: f.ball[0], y: f.ball[1], z: f.ball[2] || 0 });
@@ -282,12 +319,14 @@ function buildTracks(data) {
   ball.sort(byT);
   players.forEach(p => {
     p.samples.sort(byT);
-    // d = distance run since the start. The running animation is driven by
-    // it, so legs move exactly as fast as the player travels (no "skating").
-    let d = 0;
+    // Integrate cadence once. A seek or slow motion must give the same pose.
+    let phase = 0;
     p.samples.forEach((s, i) => {
-      if (i) d += Math.hypot(s.x - p.samples[i - 1].x, s.y - p.samples[i - 1].y);
-      s.d = d;
+      if (i) {
+        const a = p.samples[i-1], dt = s.t-a.t;
+        if (dt > 0) phase += dt*cadence(Math.hypot(s.x-a.x,s.y-a.y)/dt);
+      }
+      s.phase = phase;
     });
   });
   const duration = data.frames.reduce((m, f) => Math.max(m, f.t), 0);
@@ -322,6 +361,7 @@ function sampleAt(s, t, keys, smooth = [], out = {}) {
   return out;
 }
 
+
 // ============================================================
 // 4. STADIUM — pitch, lines, goals, boards, stands, floodlights, sky.
 //    Everything is built in pitch metres and converted with toWorld().
@@ -333,59 +373,71 @@ let L = 105, W = 68;
 const toWorld = (x, y, z = 0) => new THREE.Vector3(x - L / 2, z, W / 2 - y);
 const flat = m => { m.rotation.x = -Math.PI / 2; return m; };
 
+// Low-frequency colour and wear stay fixed to the pitch. A second UV set
+// repeats grass blades every 3 m, instead of magnifying one stadium-sized map.
 function grassTexture() {
-  const PX = 20;                                     // 20 pixels per metre
-  return canvasTex(L * PX, W * PX, (g, w, h) => {
-    const rand = rng(7);
-    const bands = 20;                                // mowing stripes along the length
-    for (let i = 0; i < bands; i++) {
-      g.fillStyle = i % 2 ? '#2f7d33' : '#28702c';
-      g.fillRect(Math.floor(i * w / bands), 0, Math.ceil(w / bands) + 1, h);
+  return canvasTex(2048,1024,(g,w,h)=>{
+    const rand = rng(123);
+    const pixels = g.createImageData(w,h), data = pixels.data;
+    const grids = [9,40,164].map(n=>{
+      const values = Float32Array.from({length:(n+1)*(n+1)},()=>rand()-.5);
+      return (x,y)=>{
+        x*=n; y*=n;
+        const i=Math.floor(x), j=Math.floor(y), k=j*(n+1)+i;
+        const a=smooth(0,1,x-i), b=smooth(0,1,y-j);
+        return mix(mix(values[k],values[k+1],a),mix(values[k+n+1],values[k+n+2],a),b);
+      };
+    });
+    const pass = Float32Array.from({length:w},()=>rand()-.5);
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+      const u=x/w, v=y/h, i=(y*w+x)*4;
+      const patch=grids[0](u,v)*11+grids[1](u,v)*12+grids[2](u,v)*14;
+      const stripe=(Math.floor(u*18)%2)*10+(Math.floor(v*10)%2)*3;
+      const edge=12*Math.pow(2*Math.abs(.5-v),4)+6*Math.pow(2*Math.abs(.5-u),4);
+      const n=patch+(rand()-.5)*24+pass[x]*4+stripe-edge;
+      const xGoal = Math.min(u,1-u)*L, dy=(v-.5)*W;
+      const worn=Math.max(0,1-((xGoal-1.6)**2/20+dy*dy/32))*(.36+rand()*.64)
+        +Math.max(0,1-((xGoal-11)**2+dy*dy)/3)*rand()*.6;
+      data[i]=34+n*.79+worn*91; data[i+1]=99+n+worn*22; data[i+2]=48+n*.52-worn*21;data[i+3]=255;
     }
-    g.fillStyle = 'rgba(255,255,255,0.035)';         // a lighter cross pattern
-    for (let j = 0; j < 8; j += 2) g.fillRect(0, j * h / 8, w, h / 8);
-    // Worn grass in the goalmouths and around the centre spot.
-    for (const [x, y, r] of [[0.03, 0.5, 0.09], [0.97, 0.5, 0.09], [0.5, 0.5, 0.06]]) {
-      const grd = g.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * w);
-      grd.addColorStop(0, 'rgba(160,150,90,.22)'); grd.addColorStop(1, 'rgba(160,150,90,0)');
-      g.fillStyle = grd; g.fillRect(0, 0, w, h);
-    }
-    // Fine noise so the grass doesn't look like plastic up close.
-    for (let i = 0; i < 160000; i++) {
-      const v = rand();
-      g.fillStyle = v < 0.5 ? `rgba(10,40,10,${0.08 + v * 0.2})` : `rgba(190,230,150,${(v - 0.5) * 0.18})`;
-      g.fillRect(rand() * w, rand() * h, 1 + (rand() * 2 | 0), 1 + (rand() * 2 | 0));
+    g.putImageData(pixels,0,0);
+    // Blade scars and boot divots around the areas of heavy use.
+    for(let j=0;j<3900;j++) {
+      const x = rand()*w, y=rand()*h;
+      g.fillStyle=rand()<.52?'#081e183d':'#d7e88731';
+      g.fillRect(x,y,rand()*3+.6,rand()*1.8+.4);
     }
   });
 }
-
-function noiseTexture() {
-  const t = canvasTex(256, 256, (g, w, h) => {
-    const rand = rng(3);
-    g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 9000; i++) {
-      const v = rand() * 255 | 0;
-      g.fillStyle = `rgba(${v},${v},${v},.25)`;
-      g.fillRect(rand() * w, rand() * h, 2, 2);
+function fibres() {
+  const tex=canvasTex(512,512,(g,w,h)=>{
+    const rand=rng(311);
+    g.fillStyle='#bcbcbc';g.fillRect(0,0,w,h);
+    for(let j=0;j<32000;j++){
+      const x=rand()*w,y=rand()*h;
+      g.strokeStyle=rand()<.56?'#ffffffb0':'#30303080';
+      g.lineWidth=.5+rand()*1.4;
+      g.beginPath();g.moveTo(x,y);g.lineTo(x+rand()*6-2,y-rand()*7);g.stroke();
     }
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
+  },false);
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+  return tex;
 }
 
-function buildPitch(group, team) {
-  // Grass around the pitch (the run-off), then the pitch itself.
-  const runoff = new THREE.Mesh(new THREE.PlaneGeometry(L + 16, W + 12),
-    new THREE.MeshStandardMaterial({ color: C('#245f27'), map: noiseTexture(), roughness: 1 }));
-  runoff.material.map.repeat.set((L + 16) / 4, (W + 12) / 4);
-  flat(runoff).position.y = -0.02;
-  runoff.receiveShadow = true;
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(L, W),
-    new THREE.MeshStandardMaterial({ map: grassTexture(), roughness: 0.95 }));
-  flat(grass).receiveShadow = true;
-  group.add(runoff, grass);
+function buildPitch(group) {
+  const detail=fibres();
+  const runoff = flat(new THREE.Mesh(new THREE.PlaneGeometry(L+16,W+12),
+    new THREE.MeshStandardMaterial({color:C('#204d31'),roughness:1})));
+  runoff.position.y=-.02;runoff.receiveShadow=true;
+  const plane=new THREE.PlaneGeometry(L,W);
+  plane.setAttribute('uv2',new THREE.Float32BufferAttribute([0,W/3,L/3,W/3,0,0,L/3,0],2));
+  const grass=flat(new THREE.Mesh(plane,new THREE.MeshStandardMaterial({
+    map:grassTexture(),aoMap:detail,aoMapIntensity:.91,roughness:.96
+  })));
+  grass.receiveShadow=true;
+  group.add(runoff,grass);
 
-  const white = new THREE.MeshLambertMaterial({ color: C('#f1f4ee') });
+  const white = new THREE.MeshLambertMaterial({ color: C('#ceddc9') });
   const LW = 0.12;                              // line width, 12 cm
   const Y = 0.012;                              // just above the grass
   const add = (geo, x, y) => { const m = flat(new THREE.Mesh(geo, white)); m.position.copy(toWorld(x, y, Y)); m.receiveShadow = true; group.add(m); return m; };
@@ -425,6 +477,49 @@ function buildPitch(group, team) {
   group.add(buildGoal(0), buildGoal(L));
 }
 
+// A small, world-anchored patch of blades for the low cameras. Each triangle
+// wraps as a unit beyond the fade radius. No CPU vertex uploads during play.
+function buildBlades() {
+  const rand = rng(20), positions=[], anchors=[], colours=[];
+  for(let i=0;i<68000;i++) {
+    const x=rand()*14, z=rand()*14, yaw=rand()*Math.PI;
+    const dx=Math.cos(yaw)*.006, dz=Math.sin(yaw)*.006;
+    positions.push(-dx,-.002,-dz, dx,-.002,dz, rand()*.025-.008,.012+rand()*.023,rand()*.022-.011);
+    const c=C(rand()<.48?'#3c7438':'#215730');
+    for(let j=0;j<3;j++) {
+      anchors.push(x,z);
+      const f = j===2 ? 1.45+rand()*.78 : .8;
+      colours.push(c.r*f,c.g*f,c.b*f);
+    }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute('anchor',new THREE.Float32BufferAttribute(anchors,2));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
+  // Bias the blade normals upwards to blend with the ground lighting.
+  const normals = new Float32Array(positions.length);
+  for (let i=1;i<normals.length;i+=3) normals[i]=1;
+  geo.setAttribute('normal',new THREE.BufferAttribute(normals,3));
+  const mat = new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+  mat.onBeforeCompile = shader=>{
+    shader.uniforms.eye = {value:camera.position};
+    shader.vertexShader = 'uniform vec3 eye; attribute vec2 anchor;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      vec2 relative = mod(anchor-eye.xz+7.,14.)-7.;
+      vec3 transformed = position;
+      transformed.xz += relative+eye.xz;
+      transformed.y -= .04*smoothstep(4.5,6.9,length(relative));
+    `).replace('#include <lights_lambert_vertex>', `
+      #include <lights_lambert_vertex>
+      vLightBack = vLightFront;
+      vIndirectBack = vIndirectFront;
+    `);
+  };
+  const mesh = new THREE.Mesh(geo,mat);
+  mesh.frustumCulled=false; mesh.receiveShadow=true;
+  return mesh;
+}
+
+
 function buildGoal(gx) {
   const g = new THREE.Group();
   const dir = gx === 0 ? -1 : 1;              // the net goes outside the pitch
@@ -437,13 +532,13 @@ function buildGoal(gx) {
   };
   cyl(H, gx, cy - HALF, H / 2); cyl(H, gx, cy + HALF, H / 2);
   cyl(2 * HALF, gx, cy, H, 'x');
-  // Net: a grid texture (25 cm cells) on four see-through planes.
+  // Net: a grid texture (about 14 cm cells) on four see-through planes.
   const netTex = canvasTex(64, 64, g2 => {
     g2.strokeStyle = 'rgba(255,255,255,.9)'; g2.lineWidth = 3; g2.strokeRect(0, 0, 64, 64);
   });
   netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
   const netMat = (rx, ry) => {
-    const t = netTex.clone(); t.needsUpdate = true; t.repeat.set(rx * 4, ry * 4);
+    const t = netTex.clone(); t.needsUpdate = true; t.repeat.set(Math.round(rx * 7), Math.round(ry * 7));
     return new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
   };
   const back = new THREE.Mesh(new THREE.PlaneGeometry(2 * HALF, H), netMat(2 * HALF, H));
@@ -459,238 +554,516 @@ function buildGoal(gx) {
   return g;
 }
 
-// The four sides of the stadium. "out" = rotation that turns local -Z
-// (away from the pitch) into the right world direction.
-function sides() {
-  return [
-    { len: L + 24, dist: W / 2, out: Math.PI, near: true },   // near touchline (TV side)
-    { len: L + 24, dist: W / 2, out: 0 },                      // far touchline
-    { len: W + 24, dist: L / 2, out: Math.PI / 2 },            // left end
-    { len: W + 24, dist: L / 2, out: -Math.PI / 2 },           // right end
-  ];
+// Sweep the same rounded rectangle through each level. Shared corners prevent
+// gaps between the end stands and touchline stands at low viewing angles.
+function stadiumRing(offset, height) {
+  const x = L/2-9, z = W/2-9, radius = offset+9;
+  const pts = [];
+  for (let q=0; q<4; q++) {
+    const cx = q===0 || q===3 ? x : -x, cz = q<2 ? z : -z;
+    for (let i=0; i<=14; i++) {
+      const a = (q+i/14)*Math.PI/2;
+      pts.push(new THREE.Vector3(cx+radius*Math.cos(a),height,cz+radius*Math.sin(a)));
+    }
+  }
+  pts.push(pts[0].clone());
+  return pts;
 }
 
-function buildStadium(group, teams) {
-  // --- Advertising boards (they glow, like LED boards) ---
-  const board = (bg, fg, text) => canvasTex(512, 64, (g, w, h) => {
-    g.fillStyle = bg; g.fillRect(0, 0, w, h);
-    g.fillStyle = fg; g.font = '800 44px "Barlow Condensed", sans-serif';
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 2);
-  });
-  const boardMats = [
-    new THREE.MeshBasicMaterial({ map: board('#0e1b2b', '#ffffff', 'FOOT3D') }),
-    new THREE.MeshBasicMaterial({ map: board('#ffd60a', '#0b1016', 'ANALYSE TACTIQUE 3D') }),
-    new THREE.MeshBasicMaterial({ map: board('#0e1b2b', '#ffd60a', 'REPLAY 3D') }),
-  ];
-  const backMat = new THREE.MeshStandardMaterial({ color: C('#111821') });
-  for (const s of sides()) {
-    const side = new THREE.Group(); side.rotation.y = s.out;
-    const off = s.dist + (s.len > W + 30 ? 4.5 : 5.5);
-    const n = Math.floor((s.len - 14) / 6);
-    for (let i = 0; i < n; i++) {
-      const x = (i - (n - 1) / 2) * 6;
-      const face = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 0.9), boardMats[i % 3]);
-      face.position.set(x, 0.5, -off);
-      const back = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.9, 0.12), backMat);
-      back.position.set(x, 0.5, -off - 0.07);
-      back.castShadow = true;
-      side.add(face, back);
-    }
-    group.add(side);
-  }
-
-  // --- Stands: a sloped block of seats full of people on each side ---
-  const rand = rng(11);
-  const crowdTex = canvasTex(1024, 512, (g, w, h) => {
-    g.fillStyle = '#0e1219'; g.fillRect(0, 0, w, h);
-    const tones = [teams.home.color, teams.away.color, '#e9e9e9', '#2a2f3a', '#4a5060', '#d9b48f', '#8a5a3c', '#ffd60a', '#3b82f6'];
-    for (let row = 0; row < 32; row++) {
-      g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(0, row * 16 + 13, w, 2);      // step edge
-      for (let x = 0; x < w; x += 19 + rand() * 6) {
-        if (rand() < 0.15) continue;                                                  // empty seat
-        g.globalAlpha = 0.35 + rand() * 0.35;
-        g.fillStyle = tones[(rand() * tones.length) | 0];
-        g.fillRect(x, row * 16 + 6, 14, 8);                                           // body
-        g.fillStyle = '#b08870'; g.fillRect(x + 4, row * 16 + 1, 6, 5);              // head
+function supporters(teams) {
+  return canvasTex(2048,512,(g,w,h)=>{
+    const rand = rng(301);
+    g.fillStyle = '#091221'; g.fillRect(0,0,w,h);
+    const shirts = ['#d9e3ea','#8696ae','#27364c','#33415e','#101a30','#50566b','#61859b','#bac8d0'];
+    const heads = ['#cea487','#af785d','#865941','#e3b792','#694738'];
+    const pick = arr=>arr[Math.floor(rand()*arr.length)];
+    for(let row=0; row<22; row++) {
+      const y = row*24;
+      g.fillStyle = '#27374a'; g.fillRect(0,y+18,w,2);
+      for(let col=0; col<92; col++) {
+        const x = (col+.5)*w/92 + rand()*4-2;
+        if (col%46<3) {
+          g.fillStyle = '#444d58'; g.fillRect(x-13,y,26,24);
+          g.fillStyle = '#9b9d92'; g.fillRect(x-13,y+8,26,2); g.fillRect(x-13,y+20,26,2);
+          continue;
+        }
+        if (rand()<.058) continue;
+        const cy = y+rand()*11;
+        const team = col>46 ? teams.away.color : teams.home.color;
+        const shirt = rand()<.39 ? team : pick(shirts);
+        g.globalAlpha = .42+rand()*.58;
+        g.fillStyle = shirt;
+        roundRect(g,x-9,cy+6,18,22,6); g.fill();
+        g.fillStyle = '#080f223d'; g.fillRect(x-9,cy+14,18,15);
+        const tone = pick(heads);
+        g.fillStyle = tone;
+        g.beginPath(); g.ellipse(x,cy+2,5,6,0,0,7); g.fill();
+        g.fillStyle = rand()<.86?'#231e23':'#aa8968';
+        g.beginPath(); g.ellipse(x,cy-1,5,3.8,0,0,7); g.fill();
+        if (rand()<.14) {
+          g.lineWidth = 3; g.strokeStyle = tone;
+          g.beginPath(); g.moveTo(x-7,cy+10); g.lineTo(x-12,cy-7);
+          g.moveTo(x+7,cy+10); g.lineTo(x+11,cy-7); g.stroke();
+          if(rand()<.38) {
+            g.fillStyle = rand()<.45 ? '#eaf2ff' : team; g.fillRect(x-13,cy-10,25,5);
+          }
+        }
+        if(rand()<.009) {
+          g.fillStyle = '#efffff'; g.fillRect(x+5,cy+5,3,3);
+        }
+        g.globalAlpha = 1;
       }
-      g.globalAlpha = 1;
+    }
+    for (const x of [214,1238]) {
+      g.fillStyle = '#080e17'; g.fillRect(x,h-124,124,124);
+      g.fillStyle = '#405064'; g.fillRect(x-6,h-132,136,9);
+      g.fillStyle = '#7ce4bc'; g.fillRect(x+47,h-117,32,9);
+    }
+    const shade = g.createLinearGradient(0,0,0,h);
+    shade.addColorStop(0,'#00091beb'); shade.addColorStop(.64,'#05122836');
+    shade.addColorStop(1,'#02102588'); g.fillStyle = shade; g.fillRect(0,0,w,h);
+  });
+}
+
+function buildStadium(group,teams) {
+  // One strip per architectural element, including the wraparound LED boards.
+  function band(bottom,top,colour,map=null,period=1,shift=0) {
+    const low = stadiumRing(...bottom), high = stadiumRing(...top);
+    const pos = [], uv = [], idx = [], lengths=[0];
+    for (let i=1;i<low.length;i++) lengths.push(lengths[i-1]+low[i].distanceTo(low[i-1]));
+    const total = lengths[lengths.length-1], repeats = Math.max(1,Math.round(total/period));
+    low.forEach((v,i)=>{
+      const u = lengths[i]*repeats/total+shift;
+      pos.push(...v.toArray(),...high[i].toArray());
+      uv.push(u,0,u,1);
+      const k = 2*i;
+      if (i) idx.push(k-2,k-1,k,k,k-1,k+1);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    geo.setIndex(idx);
+    if (map) map.wrapS = THREE.RepeatWrapping;
+    const material = new THREE.MeshBasicMaterial({map,color:C(colour),side:THREE.DoubleSide,toneMapped:false});
+    group.add(new THREE.Mesh(geo,material));
+  }
+  const ad = canvasTex(2048,64,(g,w,h)=>{
+    g.textAlign='center'; g.textBaseline='middle';
+    g.font='900 41px sans-serif';
+    for (let i=0;i<4;i++) {
+      g.fillStyle=['#11389b','#0b172b','#12b6ad','#0b172b'][i]; g.fillRect(512*i,0,512,h);
+      g.fillStyle=i===2?'#081831':'#f3fcff';
+      g.fillText(['F O O T 3 D','//   REPLAY   //','F O O T 3 D','///   90  +  3   ///'][i],512*i+256,34);
+    }
+    g.fillStyle='#06142355'; for(let y=0;y<h;y+=3) g.fillRect(0,y,w,1);
+  });
+  const crowd = supporters(teams);
+  const boxes = canvasTex(512,64,(g,w,h)=>{
+    g.fillStyle='#101929'; g.fillRect(0,0,w,h);
+    const rand=rng(12);
+    for(let x=0;x<w;x+=32) {
+      g.fillStyle=rand()<.22?'#202737':'#465468'; g.fillRect(x,10,30,44);
+      g.fillStyle=rand()<.72?'#d9d3bb':'#899fb0'; g.fillRect(x,12,30,3);
+      g.fillStyle='#0c1523'; g.fillRect(x,44,30,9);
     }
   });
-  crowdTex.wrapS = THREE.RepeatWrapping;
-  const concrete = new THREE.MeshStandardMaterial({ color: C('#1c222b'), roughness: 1 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: C('#0d1117'), roughness: 0.8, side: THREE.DoubleSide });
-  const stripMat = new THREE.MeshBasicMaterial({ color: C('#fff6dd') });
-  for (const s of sides()) {
-    const side = new THREE.Group(); side.rotation.y = s.out;
-    const start = s.dist + 10, D = 26, H = 17, h0 = 2;      // stand begins 10 m behind the line
-    const hyp = Math.hypot(D, H);
-    const tex = crowdTex.clone(); tex.needsUpdate = true; tex.repeat.set(s.len / 22, 1);
-    const seats = new THREE.Mesh(new THREE.PlaneGeometry(s.len, hyp),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 1, emissive: C('#ffffff'), emissiveMap: tex, emissiveIntensity: 0.1 }));
-    seats.rotation.x = -Math.atan2(D, H);
-    seats.position.set(0, h0 + H / 2, -(start + D / 2));
-    seats.receiveShadow = true;
-    // Front wall, under the first row.
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(s.len, h0, 0.4), concrete);
-    wall.position.set(0, h0 / 2, -start);
-    // Back wall behind the last row.
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(s.len, h0 + H + 6, 1), concrete);
-    backWall.position.set(0, (h0 + H + 6) / 2, -(start + D + 0.5));
-    side.add(seats, wall, backWall);
-    if (!s.near) {
-      // A roof with a strip of light under its edge (skipped on the TV side,
-      // where it would hide the pitch from the broadcast camera).
-      const roof = new THREE.Mesh(new THREE.PlaneGeometry(s.len, 16), roofMat);
-      roof.rotation.x = -Math.PI / 2 + 0.12;
-      roof.position.set(0, h0 + H + 7, -(start + D - 7));
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(s.len, 0.25, 0.25), stripMat);
-      strip.position.set(0, h0 + H + 6, -(start + D - 15));
-      side.add(roof, strip);
-    }
-    group.add(side);
-  }
-  // Ground between the boards and the stands.
-  const ground = flat(new THREE.Mesh(new THREE.PlaneGeometry(L + 100, W + 100), concrete));
-  ground.position.y = -0.05; ground.receiveShadow = true;
-  group.add(ground);
-
-  // --- Floodlight towers in the four corners ---
-  const pole = new THREE.MeshStandardMaterial({ color: C('#2a313b'), roughness: 0.6 });
-  const lamp = new THREE.MeshBasicMaterial({ color: C('#fffbe8') });
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    const x = sx * (L / 2 + 32), z = sz * (W / 2 + 32), h = 44;
-    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, h, 10), pole);
-    p.position.set(x, h / 2, z);
-    const head = new THREE.Group();
-    head.position.set(x, h, z);
-    head.lookAt(0, 0, 0);
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(9, 5, 0.6), pole);
-    const lights = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 4.4), lamp);
-    lights.position.z = 0.32;
-    head.add(panel, lights);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: C('#fff3cc'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-    glow.scale.set(34, 34, 1);
-    glow.position.set(x * 0.985, h, z * 0.985);
-    group.add(p, head, glow);
-  }
-
-  // --- Night sky: a big sphere with a vertical gradient and a few stars ---
-  const skyTex = canvasTex(1024, 512, (g, w, h) => {
-    const grd = g.createLinearGradient(0, 0, 0, h);
-    grd.addColorStop(0, '#02050c'); grd.addColorStop(0.42, '#0a1328');
-    grd.addColorStop(0.5, '#1f2f52'); grd.addColorStop(0.56, '#0b1222'); grd.addColorStop(1, '#05080f');
-    g.fillStyle = grd; g.fillRect(0, 0, w, h);
-    const r = rng(5);
-    for (let i = 0; i < 260; i++) {
-      g.fillStyle = `rgba(255,255,255,${0.2 + r() * 0.6})`;
-      g.fillRect(r() * w, r() * h * 0.4, 1.5, 1.5);
-    }
+  const lamps = canvasTex(512,64,(g,w,h)=>{
+    g.fillStyle='#121c2c';g.fillRect(0,0,w,h);
+    g.shadowColor='#9edfff';g.shadowBlur=15;
+    g.fillStyle='#effaff';
+    for(let x=30;x<390;x+=24) for(let y=11;y<52;y+=23) g.fillRect(x,y,18,17);
   });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 16),
-    new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false }));
-  group.add(sky);
+  const roof = canvasTex(256,256,(g,w,h)=>{
+    g.fillStyle='#10192b';g.fillRect(0,0,w,h);
+    g.strokeStyle='#26344a';g.lineWidth=7;
+    g.beginPath();g.moveTo(0,0);g.lineTo(w,h);g.lineTo(w,0);g.lineTo(0,h);g.closePath();g.stroke();
+    g.fillStyle='#394760';g.fillRect(0,0,7,h);
+  });
+  band([5,.015],[5.16,.94],'#f6fcff',ad,32);
+  band([5.16,.94],[5.48,.94],'#272f3a');
+  band([5.48,.94],[5.48,0],'#151d29');
+  band([8,0],[8,1.66],'#172338');
+  band([8,1.66],[8,1.8],'#8493a3');
+  band([8,1.8],[22,10.6],'#dddce4',crowd,49);
+  band([22,10.6],[21,11],'#080f20');
+  band([21,11],[21,12.05],'#94baff',ad,47,.125);
+  band([21,12.05],[21,12.16],'#9de2ff');
+  band([21,12.16],[21,14.4],'#deeeff',boxes,22);
+  band([21,14.4],[20,14.7],'#0b1528');
+  band([20,14.7],[20,15.2],'#445167');
+  band([20,15.2],[37,27.3],'#b4bfd2',crowd,50,.39);
+  band([37,27.3],[37,31],'#0b1222');
+  band([37,31],[10,27],'#ffffff',roof,12);
+  band([10,27],[10,26.8],'#a2bad3');
+  band([10,26.8],[11,25.9],'#ffffff',lamps,11);
+  const ground = flat(new THREE.Mesh(new THREE.PlaneGeometry(L+100,W+100),
+    new THREE.MeshLambertMaterial({color:C('#172333')})));
+  ground.position.y = -.05; group.add(ground);
+  // A soft halo around each bank of floodlights, without extra shadow maps.
+  for(const [a,b] of stadiumRingSegments(10,26.3)) {
+    const count=Math.max(1,Math.round(a.distanceTo(b)/11));
+    for(let j=0;j<count;j++) {
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:C('#a7d6ff'),
+        blending:THREE.AdditiveBlending,opacity:.22,transparent:true,depthWrite:false}));
+      glow.position.lerpVectors(a,b,(j+.5)/count);
+      glow.scale.set(18,9,1);group.add(glow);
+    }
+  }
+  const skyTex = canvasTex(16,256,(g,w,h)=>{
+    const grad=g.createLinearGradient(0,0,0,h);
+    grad.addColorStop(0,'#030612');grad.addColorStop(.3,'#0e1c38');grad.addColorStop(.5,'#2d4263');
+    g.fillStyle=grad;g.fillRect(0,0,w,h);
+  });
+  group.add(new THREE.Mesh(new THREE.SphereGeometry(700,32,16),
+    new THREE.MeshBasicMaterial({map:skyTex,side:THREE.BackSide,fog:false,depthWrite:false})));
+}
+
+function* stadiumRingSegments(offset,height) {
+  const ring=stadiumRing(offset,height);
+  for(let i=1;i<ring.length;i++) yield [ring[i-1],ring[i]];
 }
 
 function addLights(scene) {
-  scene.fog = new THREE.Fog(C('#0a1222'), 220, 600);
-  scene.add(new THREE.HemisphereLight(C('#b8c6ff'), C('#20401f'), 0.55));
-  // The key light plays the floodlights: it casts the shadows. One shadow
-  // map covers the whole pitch, so its "camera" is a box around the pitch.
-  const key = new THREE.DirectionalLight(C('#fff3df'), 1.55);
-  key.position.set(-55, 95, 45);
-  key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  Object.assign(key.shadow.camera, { left: -72, right: 72, top: 72, bottom: -72, near: 20, far: 260 });
-  key.shadow.bias = -0.0004;
-  key.shadow.normalBias = 0.02;
-  scene.add(key);
-  // A cooler fill light from the other side, without shadows.
-  const fill = new THREE.DirectionalLight(C('#c9d6ff'), 0.45);
-  fill.position.set(70, 60, -50);
-  scene.add(fill);
+  scene.fog = new THREE.Fog(C('#16243c'),48,182);
+  scene.add(new THREE.HemisphereLight(C('#d8e6ff'),C('#75876a'),.56));
+  const key = new THREE.DirectionalLight(C('#fff3df'),1.42);
+  key.position.set(-68,84,48); key.castShadow=true;
+  key.shadow.mapSize.set(ART.shadowSize,ART.shadowSize);
+  const half = Math.max(65, Math.hypot(L,W)/2+4);
+  Object.assign(key.shadow.camera,{left:-half,right:half,top:half,bottom:-half,near:12,far:265});
+  key.shadow.bias=-.0002; key.shadow.normalBias=.012;
+  const rim = new THREE.DirectionalLight(C('#c4ddff'),1.25);
+  rim.position.set(44,23,-75);
+  scene.add(key,rim);
 }
 
-// ============================================================
-// 5. PLAYERS — a simple athletic figure with hips, knees, shoulders and
-//    elbows, so it can run. All players share the same geometries; only
-//    the materials (kit colours, skin) differ.
-// ============================================================
-const G = (() => {
-  const t = (geo, y) => geo.translate(0, y, 0);
-  // The torso is a "lathe": a profile (radius at each height) spun around the vertical axis.
-  const prof = [[0, 0], [0.19, 0], [0.21, 0.12], [0.25, 0.32], [0.27, 0.45], [0.25, 0.53], [0.13, 0.6], [0, 0.6]];
-  return {
-    torso: new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 18),
-    shorts: new THREE.CylinderGeometry(0.2, 0.22, 0.25, 14),
-    thigh: t(new THREE.CylinderGeometry(0.085, 0.07, 0.44, 10), -0.22),
-    shin: t(new THREE.CylinderGeometry(0.07, 0.05, 0.42, 10), -0.21),
-    boot: new THREE.BoxGeometry(0.11, 0.08, 0.26).translate(0, -0.03, 0.05),
-    upper: t(new THREE.CylinderGeometry(0.065, 0.055, 0.3, 10), -0.15),
-    fore: t(new THREE.CylinderGeometry(0.05, 0.04, 0.28, 10), -0.14),
-    neck: new THREE.CylinderGeometry(0.055, 0.06, 0.1, 10),
-    head: new THREE.SphereGeometry(0.115, 18, 14),
-    hair: new THREE.SphereGeometry(0.122, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.52),
-  };
-})();
-const SKINS = ['#f1c9a5', '#dcaa83', '#c08a62', '#8d5a3b', '#5c3a26'];
-const HAIR = ['#17110d', '#2b1d14', '#4a3020', '#b88b4a', '#0f0f10'];
-const matCache = new Map();
-const mat = (hex, rough = 0.75) => {
-  const k = hex + rough;
-  if (!matCache.has(k)) matCache.set(k, new THREE.MeshStandardMaterial({ color: C(hex), roughness: rough }));
-  return matCache.get(k);
-};
 
-function makePlayer(kit, rand) {
-  const skin = mat(SKINS[(rand() * SKINS.length) | 0], 0.6);
-  const shirt = mat(kit.shirt, 0.7), shorts = mat(kit.shorts, 0.7), socks = mat(kit.socks, 0.8);
-  const m = (geo, material, x = 0, y = 0, z = 0) => {
-    const mesh = new THREE.Mesh(geo, material);
-    mesh.position.set(x, y, z); mesh.castShadow = true;
-    return mesh;
-  };
-  const root = new THREE.Group();          // stands on the grass, turns to face the run
-  const body = new THREE.Group();          // everything above the hips, leans forward when running
-  body.position.y = 0.92; root.add(body);
-  const torso = m(G.torso, shirt, 0, 0.02); torso.scale.z = 0.72;
-  body.add(torso, m(G.shorts, shorts, 0, 0.0), m(G.neck, skin, 0, 0.64), m(G.head, skin, 0, 0.78), m(G.hair, mat(HAIR[(rand() * HAIR.length) | 0], 0.9), 0, 0.8, -0.01));
-  const limb = (parent, x, y, upperGeo, upperMat, lowerGeo, lowerMat, lowerY) => {
-    const top = new THREE.Group(); top.position.set(x, y, 0);
-    const joint = new THREE.Group(); joint.position.y = lowerY;
-    top.add(m(upperGeo, upperMat)); joint.add(m(lowerGeo, lowerMat)); top.add(joint);
-    parent.add(top);
-    return { top, joint };
-  };
-  const legs = [-1, 1].map(s => {
-    const l = limb(root, s * 0.1, 0.9, G.thigh, skin, G.shin, socks, -0.44);
-    l.joint.add(m(G.boot, mat('#121418', 0.5), 0, -0.42));
-    return l;
+// ============================================================
+// One skinned draw per player. All shapes are built in the bind pose, in
+// metres. Local +Z points forward. The jersey is the only printed surface.
+function shirtPrint(kit, number) {
+  return canvasTex(512, 256, (g, w, h) => {
+    const ink = C(kit.shirt).getHSL({}).l > .5 ? '#121d38' : '#f7fbff';
+    g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+    g.fillStyle = kit.shirt; g.fillRect(0, 0, w, 242);
+    for (let x = 0; x < w; x += 16) {
+      g.fillStyle = 'rgba(0,0,0,.065)'; g.fillRect(x, 0, 8, 242);
+      g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(x, 0, 1, 242);
+    }
+    for (const x of [0, 256, 512]) {
+      g.fillStyle = 'rgba(0,0,0,.26)'; g.fillRect(x-18, 0, 36, 242);
+      g.fillStyle = ink; g.fillRect(x-2, 0, 4, 242);
+    }
+    const shade = g.createLinearGradient(0, 0, 0, 242);
+    shade.addColorStop(0,'#0004'); shade.addColorStop(.24,'#0000');
+    shade.addColorStop(.76,'#0000'); shade.addColorStop(1,'#0004');
+    g.fillStyle = shade; g.fillRect(0, 0, w, 242);
+    g.fillStyle = ink;
+    g.textBaseline = 'middle'; g.textAlign = 'center';
+    g.font = 'bold 19px sans-serif'; g.fillText('F O O T 3 D', 384, 49, 102);
+    g.font = '900 124px sans-serif'; g.fillText(number, 384, 127, 124);
+    g.font = 'bold 30px sans-serif'; g.fillText(number, 128, 111, 58);
+    // Shield, chest piping and two shoulder stripes.
+    g.beginPath(); g.moveTo(153,63); g.lineTo(174,63); g.lineTo(172,80);
+    g.lineTo(164,86); g.lineTo(155,80); g.closePath(); g.fill();
+    g.fillStyle = kit.shirt; g.fillRect(161,66,5,14);
+    g.fillStyle = ink; g.fillRect(84,69,18,4);
+    for (const x of [52,204,308,460]) g.fillRect(x, 0, 5, 48);
   });
-  const arms = [-1, 1].map(s => {
-    const a = limb(body, s * 0.29, 0.52, G.upper, shirt, G.fore, skin, -0.3);
-    a.top.rotation.z = s * 0.12;
-    return a;
-  });
-  const blob = flat(new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false })));
-  blob.position.y = 0.015;
-  root.add(blob);
-  return { root, body, legs, arms, heading: 0 };
 }
 
-// Running animation. phase comes from the distance run; speed (m/s) sets
-// how big the strides are. At 0 m/s the player simply stands.
-function animatePlayer(p, phase, speed) {
-  const amp = clamp(speed / 7, 0, 1) * 0.8;
-  for (let i = 0; i < 2; i++) {
-    const ph = phase + i * Math.PI, s = Math.sin(ph);
-    p.legs[i].top.rotation.x = s * amp;                                         // hip swing
-    p.legs[i].joint.rotation.x = amp * 1.6 * Math.max(0, Math.sin(ph - Math.PI / 4)) + 0.05;  // knee bend
-    p.arms[i].top.rotation.x = -s * amp * 0.9;                                  // arms opposite to legs
-    p.arms[i].joint.rotation.x = -(0.35 + amp * 0.9);                          // elbows bent
+function makePlayer(kit, rand, number, keeper) {
+  const skins = ['#eab791','#b77950','#915839','#663e2b','#d79b73','#804c34'];
+  const hairs = ['#231912','#30231d','#171315','#684731','#161419'];
+  const boots = ['#f5f8ee','#ff6036','#101628','#d7fe54','#2bd7eb'];
+  const pick = arr => arr[Math.floor(rand()*arr.length)];
+  const skin = pick(skins), hair = pick(hairs), boot = pick(boots);
+  const dark = '#111726', white = '#edf4f6';
+  const trim = C(kit.shirt).getHSL({}).l > .5 ? dark : white;
+  const root = new THREE.Group(), bones = [];
+  function bone(parent, x, y, z = 0) {
+    const b = new THREE.Bone();
+    b.position.set(x,y,z);
+    if (parent) parent.add(b);
+    b.slot = bones.length;
+    bones.push(b);
+    b.updateWorldMatrix(true,false);
+    b.origin = b.getWorldPosition(new THREE.Vector3());
+    return b;
   }
-  p.body.rotation.x = amp * 0.22;                                               // lean into the run
-  p.root.position.y = amp * 0.05 * Math.abs(Math.cos(phase));                  // small bounce
+  const pos = [], normal = [], uv = [], colours = [], indices = [], slots = [], weights = [];
+  // Each cross section is [height, half width, half depth, forward offset,
+  // lateral offset, parent influence]. Average normals across the UV seam.
+  function loft(b, colour, rings, segments = 12) {
+    const c = C(colour || white);
+    const start = pos.length/3, n = segments+1;
+    rings.forEach(([y,rx,rz=rx,z=0,x=0,parent=0], j) => {
+      for (let i=0; i<=segments; i++) {
+        const u = i/segments, a = 2*Math.PI*(u-.25);
+        const fold = colour ? 1 : 1 + .014*Math.cos(a*11+y*15) + .008*Math.sin(a*19-y*12);
+        pos.push(b.origin.x+x+rx*Math.sin(a)*fold, b.origin.y+y, b.origin.z+z+rz*Math.cos(a)*fold);
+        slots.push(b.slot, parent ? b.parent.slot : 0, 0, 0);
+        weights.push(1-parent,parent,0,0);
+        if (colour) { colours.push(c.r,c.g,c.b); uv.push(.5,.018); }
+        else { colours.push(1,1,1); uv.push(u,.068+.93*(y-.055)/.548); }
+        if (j && i) {
+          const k = start + j*n+i;
+          indices.push(k-n-1,k-n,k, k-n-1,k,k-1);
+        }
+      }
+    });
+    for (let j=0; j<rings.length; j++) normal.push([start+j*n,start+j*n+segments]);
+  }
+  function oval(b, c, x, y, z, rx, ry, rz, n=10) {
+    loft(b,c,[-1,-.72,0,.72,1].map(t=>{
+      const r = Math.sqrt(1-t*t);
+      return [y+ry*t,rx*r,rz*r,z,x];
+    }),n);
+  }
+  const hips = bone(null,0,.94);
+  const body = bone(hips,0,0);
+  const head = bone(body,0,.625,.018);
+  loft(hips,kit.shorts,[[-.105,0],[-.095,.177,.118],[-.034,.201,.147,-.008],[.088,.177,.12],[.095,0]],18);
+  loft(body,null,[[.055,.173,.125],[.075,.193,.139],[.113,.18,.13],[.141,.186,.13],
+    [.19,.172,.12],[.30,.185,.127],[.408,.214,.146,.008],[.486,.223,.139],
+    [.523,.238,.115],[.56,.214,.088],[.603,.078,.078]],32);
+  loft(body,trim,[[.58,.133,.085],[.603,.093,.083],[.606,.061,.061]],18);
+  loft(body,skin,[[.576,.068],[.65,.061,.062,.015],[.71,.075,.069,.024]]);
+  loft(head,skin,[[.019,0,0,.058],[.03,.053,.065,.045],[.07,.082,.095,.023],
+    [.122,.092,.102,.016],[.175,.09,.109,.006],[.222,.073,.087],[.244,0]],18);
+  const cut = rand();
+  loft(head,hair,[[.082,.071,.052,-.053],[.103,.084,.071,-.033],[.135,.098,.092,-.015],[.177,.098,.116,.003],
+    [.207,.091,.11,.008],[.236+cut*.024,.074,.081,.008],[.25+cut*.028,0]],18);
+  oval(head,skin,0,.103,.119,.015,.025,.016);
+  oval(head,'#884e3f',0,.068,.116,.024,.004,.004);
+  for(const s of [-1,1]) {
+    oval(head,skin,s*.09,.109,.004,.015,.03,.019);
+    oval(head,hair,s*.037,.144,.111,.023,.005,.006);
+    oval(head,'#302018',s*.036,.13,.112,.009,.005,.005);
+  }
+  const legs = [], arms = [];
+  const contactMat = new THREE.MeshBasicMaterial({map:blobTex,transparent:true,opacity:.91,depthWrite:false});
+  const contactGeo = new THREE.PlaneGeometry(.31,.52);
+  for (const s of [-1,1]) {
+    const thigh = bone(hips,s*.103,0), knee = bone(thigh,0,-ART.thigh);
+    const foot = bone(knee,0,-ART.shin);
+    const contact = flat(new THREE.Mesh(contactGeo,contactMat.clone()));
+    root.add(contact);
+    legs.push({thigh,knee,foot,contact});
+    loft(thigh,kit.shorts,[[-.221,.084,.093],[-.212,.101,.112],[-.12,.102,.125,-.005],
+      [-.024,.097,.135,-.012],[.035,.085,.104],[.075,0]]);
+    loft(thigh,trim,[[-.216,.1,.111],[-.203,.103,.115]]);
+    loft(thigh,skin,[[-.438,.061,.064],[-.39,.065,.068],[-.30,.078,.084,.006],[-.19,.084,.091]]);
+    loft(knee,skin,[[-.087,.052,.056],[-.018,.06,.062,.005,0,.28],[.014,.063,.065,.005,0,.68],[.022,.061,.064,0,0,1]]);
+    loft(knee,kit.socks,[[-.44,.037,.044],[-.365,.04,.045],[-.295,.045,.052],
+      [-.175,.061,.072,-.008],[-.118,.064,.071,-.004],[-.073,.056,.063],[-.072,0]]);
+    loft(knee,trim,[[-.108,.064,.071,-.003],[-.09,.062,.069,-.002]]);
+    loft(foot,boot,[[-.073,.052,.133,.066],[-.048,.057,.139,.067],
+      [-.026,.055,.128,.059],[.006,.05,.077,.014],[.027,.044,.052],[.029,0]]);
+    loft(foot,dark,[[-.081,0,0,.064],[-.077,.052,.132,.066],[-.064,.056,.137,.067]]);
+    for (const z of [-.024,.127]) for (const x of [-.033,.033])
+      loft(foot,dark,[[-.088,.009,.01,z,x],[-.074,.012,.014,z,x]],6);
+    for (let i=0;i<3;i++) oval(foot,boot==='#f5f8ee'?dark:white,0,.001-i*.005,.074+i*.019,.035,.005,.005,6);
+    const upper = bone(body,s*.23,.49), elbow = bone(upper,0,-.309);
+    arms.push({upper,elbow});
+    loft(upper,kit.shirt,[[-.179,.065,.071],[-.11,.072,.077],[-.019,.078,.084],
+      [.027,.068,.076],[.056,.042,.054,0,-s*.018],[.071,0,0,0,-s*.039]]);
+    loft(upper,trim,[[-.179,.067,.073],[-.163,.069,.075]]);
+    loft(upper,skin,[[-.301,.042,.044],[-.222,.053,.059],[-.169,.059,.063]]);
+    loft(elbow,skin,[[-.27,.029,.031],[-.20,.033,.039],[-.079,.048,.052],
+      [-.016,.043,.045,0,0,.24],[.013,.042,.044,0,0,1]]);
+    if(keeper) loft(elbow,dark,[[-.28,.042],[-.23,.041]]);
+    const hand = keeper ? white : skin;
+    oval(elbow,hand,0,-.303,.009,keeper?.049:.035,keeper?.092:.07,keeper?.066:.044);
+    oval(elbow,hand,-s*.027,-.297,.043,.017,.041,.018);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  for (const [name,arr,size] of [['position',pos,3],['color',colours,3],['uv',uv,2],['skinWeight',weights,4]])
+    geo.setAttribute(name,new THREE.Float32BufferAttribute(arr,size));
+  geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(slots,4));
+  geo.setIndex(indices); geo.computeVertexNormals();
+  const normals = geo.attributes.normal, v = new THREE.Vector3(), w = new THREE.Vector3();
+  for (const [a,b] of normal) {
+    v.fromBufferAttribute(normals,a).add(w.fromBufferAttribute(normals,b)).normalize();
+    normals.setXYZ(a,v.x,v.y,v.z); normals.setXYZ(b,v.x,v.y,v.z);
+  }
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0,.92,0),1.6);
+  const material = new THREE.MeshStandardMaterial({map:shirtPrint(kit,number),vertexColors:true,skinning:true,roughness:.8});
+  const mesh = new THREE.SkinnedMesh(geo,material);
+  mesh.add(hips);
+  mesh.bind(new THREE.Skeleton(bones));
+  mesh.castShadow = true;
+  root.add(mesh);
+  const shadow = flat(new THREE.Mesh(new THREE.PlaneGeometry(1.05,1.42),
+    new THREE.MeshBasicMaterial({map:blobTex,transparent:true,opacity:.76,depthWrite:false})));
+  shadow.position.y = .016; root.add(shadow);
+  root.scale.setScalar(keeper ? 1.04 : .965+rand()*.067);
+  return {root,hips,body,head,legs,arms,keeper,offset:rand(),kicks:[]};
 }
+
+function cadence(speed) {
+  return Math.min(ART.maxCadence, speed/(1.04 + .36*speed));
+}
+
+// A kick is a low ball leaving a nearby player at speed after a change of
+// velocity. This is purely visual: it never changes the recorded trajectories.
+function detectKicks(actors, ball) {
+  let last = -Infinity, finisher;
+  for (let i=1; i<ball.length-1; i++) {
+    const b = ball[i], a = ball[i-1], c = ball[i+1];
+    if (b.z>.32 || b.t-last<.38 || c.t<=b.t || a.t>=b.t) continue;
+    const dx = (c.x-b.x)/(c.t-b.t), dz = (b.y-c.y)/(c.t-b.t);
+    const change = Math.hypot(dx-(b.x-a.x)/(b.t-a.t), dz-(a.y-b.y)/(b.t-a.t));
+    if (Math.hypot(dx,dz)<8 || change<5) continue;
+    let nearest, range = ART.kickRange;
+    actors.forEach((actor,id) => {
+      const track = actor.track;
+      if (track[0].t>b.t || track[track.length-1].t<b.t) return;
+      const p = sampleAt(track,b.t,['x','y'],['x','y']);
+      const d = Math.hypot(b.x-p.x,b.y-p.y);
+      if (d>=range) return;
+      range = d;
+      nearest = {actor,id,angle:Math.atan2(b.x-p.x,p.y-b.y)};
+    });
+    if (!nearest) continue;
+    const aim = Math.atan2(dx,dz);
+    const diff = wrapAngle(nearest.angle-aim);
+    // A fast receiver can keep the ball close. Require separation, and
+    // skip ambiguous back-heels instead of twisting the body through 180°.
+    const dest = sampleAt(nearest.actor.track,c.t,['x','y'],['x','y']);
+    const separation = (Math.hypot(c.x-dest.x,c.y-dest.y)-range)/(c.t-b.t);
+    if (separation<3 || Math.abs(diff)>1.65) continue;
+    const facing = aim + .72*diff;
+    nearest.actor.kicks.push({t:b.t, facing, side:diff>0?1:-1, reach:clamp(range-.275,.12,.53), height:b.z});
+    last = b.t;
+    finisher = nearest.id;
+  }
+  return finisher;
+}
+
+// Two-link inverse kinematics. The target is the ankle relative to the hip.
+// Keeping a flat sole during stance also avoids the old tiptoe running pose.
+function placeLeg(leg, forward, drop, spread, pitch) {
+  const a = ART.thigh, b = ART.shin;
+  const d = clamp(Math.hypot(drop,forward),Math.abs(a-b)+.001,a+b-.0001);
+  const thigh = -Math.atan2(forward,drop)-Math.acos(clamp((a*a+d*d-b*b)/(2*a*d),-1,1));
+  const knee = Math.acos(clamp((d*d-a*a-b*b)/(2*a*b),-1,1));
+  leg.thigh.rotation.set(thigh,0,spread,'ZXY');
+  leg.knee.rotation.x = knee;
+  leg.foot.rotation.set(pitch-thigh-knee,0,-spread,'XYZ');
+}
+
+function posePlayer(p,t,ball) {
+  const track = p.track;
+  const at = dt => sampleAt(track,t+dt,['x','y'],['x','y']);
+  const mid = sampleAt(track,t,['x','y','phase'],['x','y']);
+  const prev = at(-.105), next = at(.105);
+  const span = Math.max(.001,Math.min(t+.105,track[track.length-1].t)-Math.max(t-.105,track[0].t));
+  const vx = (next.x-prev.x)/span, vz = (prev.y-next.y)/span;
+  const speed = Math.hypot(vx,vz), moving = smooth(.03,.85,speed);
+  const run = smooth(1.2,6.8,speed), sprint = smooth(5,9,speed);
+  const keeper = p.keeper, dist = Math.hypot(ball.x-mid.x,ball.y-mid.y);
+  const gaze = Math.atan2(ball.x-mid.x,mid.y-ball.y);
+  const direction = Math.atan2(vx,vz);
+  const stance = keeper ? 1-smooth(5,22,dist) : 0;
+  const guard = p.guard;
+  const reach = guard ? smooth(-.42,-.01,t-guard.t)*(1-smooth(.09,.6,t-guard.t)) : 0;
+  let heading = keeper ? gaze : gaze + wrapAngle(direction-gaze)*moving;
+  if (keeper) {
+    // Stay square to the field as the ball passes the keeper.
+    const front = track[0].x<L/2 ? Math.PI/2 : -Math.PI/2;
+    heading = front+clamp(wrapAngle(gaze-front),-1.08,1.08)*(1-reach);
+  }
+  const event = p.kicks.find(e=> t>=e.t-ART.kickLead && t<=e.t+ART.kickFollow);
+  const k = event ? t-event.t : 0;
+  const kick = event ? smooth(-ART.kickLead,-.08,k)*(1-smooth(.095,ART.kickFollow,k)) : 0;
+  if (event) heading += wrapAngle(event.facing-heading)*kick;
+  p.root.position.set(mid.x-L/2,0,W/2-mid.y);
+  p.root.rotation.y = heading;
+  const turn = moving*clamp((vx*(prev.y+next.y-2*mid.y)+vz*(prev.x+next.x-2*mid.x))*.36,-.19,.19);
+  const cycle = (mid.phase+p.offset)%1, wave = Math.sin(cycle*2*Math.PI);
+  const inhale = Math.sin(t*3.4+p.offset*6.28);
+  const travel = speed / Math.max(.01,cadence(speed))/p.root.scale.x;
+  const support = clamp(.58/Math.max(.5,travel),.13,.56);
+  const bounce = .5-.5*Math.cos((cycle-support*.5)*Math.PI*4);
+  const height = mix(.951+.004*inhale, .909-.042*run+bounce*(.025+.078*run),moving);
+  const hipY = mix(height,.882,kick)-.108*stance;
+  p.hips.position.y = hipY;
+  p.hips.position.x = wave*.021*moving-(event ? event.side*.042*kick : 0);
+  p.body.rotation.set(.055+.196*run+.08*stance-.095*kick+.006*inhale,
+    -.23*wave*moving+(event ? event.side*kick*(.18-.54*smooth(-.1,.13,k)):0),turn+.024*wave*moving);
+  if (guard) p.body.rotation.z -= guard.side*reach*.58;
+  const glance = wrapAngle(gaze-heading);
+  p.head.rotation.y = clamp(glance,-.88,.88)*.78*(1-smooth(2.42,Math.PI,Math.abs(glance)))-p.body.rotation.y*.65;
+  p.head.rotation.x = -.78*p.body.rotation.x+clamp(Math.atan2(1.55-ball.z,dist),-.38,.28);
+
+  p.legs.forEach((leg,i)=>{
+    const s = i*2-1;
+    const u = (cycle+i*.5)%1, swing = clamp((u-support)/(1-support),0,1);
+    // Stance travels backwards at ground speed. During recovery the heel
+    // rises first, then the knee drives forward before the foot extends.
+    const half = .5*travel*support;
+    let z = u<support ? half-travel*u :
+      half*(2*smooth(.17,.91,swing)-1) - (.077+.23*run)*Math.sin(2*Math.PI*swing);
+    let lift = Math.sin(Math.PI*swing)*(.099+(.285*run+.082*sprint)*(1.4-swing));
+    let pitch = Math.sin(Math.PI*swing)*(.3+run*.86)*(1.32-1.6*swing);
+    let spread = s*(.046+.17*stance);
+    if (keeper) {
+      const lateral = Math.sin(direction-heading);
+      spread += z*lateral*.75;
+      z *= Math.cos(direction-heading)*.72;
+      lift *= .54; pitch *= .46;
+    }
+    z = mix(.035*s,z,moving);
+    lift *= moving; pitch *= moving;
+    if (event) {
+      const wind = smooth(-.16,0,k), through = smooth(0,.15,k);
+      const striking = event.side===s;
+      z = mix(z,striking ? mix(-.51,event.reach,wind)+.53*through : -.04-1.7*k,kick);
+      lift = mix(lift,striking ? mix(.39,.038+event.height,wind)+.4*through : 0,kick);
+      pitch = mix(pitch,striking ? .92-.78*wind-.46*through : 0,kick);
+      spread = mix(spread,striking ? -.054*s : .082*s,kick);
+    }
+    const drop = (hipY-ART.ankleHeight-lift)/Math.cos(spread);
+    placeLeg(leg,z,drop,spread,pitch);
+    leg.contact.position.set(p.hips.position.x+s*.103+Math.sin(spread)*drop,.017,z+.062);
+    leg.contact.material.opacity = .94*(1-smooth(.015,.22,lift));
+    leg.contact.visible = leg.contact.material.opacity>.02;
+    const arm = p.arms[i], stride = Math.cos((u-.04)*2*Math.PI);
+    arm.upper.rotation.set(.2+.29*run+stride*moving*(.28+.5*run)-.47*stance,
+      -.09*s,s*(.145+.11*run+.48*stance+.57*kick),'ZXY');
+    arm.elbow.rotation.x = -.31-.46*moving-.63*run-.32*stance-.14*stride*moving;
+    if (guard) {
+      const leading = s===guard.side;
+      arm.upper.rotation.z = mix(arm.upper.rotation.z,s*(leading?1.98:.78),reach);
+      arm.upper.rotation.x = mix(arm.upper.rotation.x,leading?-.28:-.85,reach);
+      arm.elbow.rotation.x = mix(arm.elbow.rotation.x,-.14,reach);
+    }
+  });
+}
+
+// Pre-integrate world rotations at sample boundaries for reversible scrubbing.
+function prepareRoll(track) {
+  const orientation = new THREE.Quaternion();
+  track.forEach((a,i)=>{
+    a.spin = orientation.clone();
+    const b = track[i+1];
+    if (!b) return;
+    const dx = b.x-a.x, dz = a.y-b.y;
+    a.axis = new THREE.Vector3(dz,0,-dx).normalize();
+    a.angle = Math.hypot(dx,dz)/ART.ballRadius;
+    if (a.z>.05 || b.z>.05) a.angle = Math.min(a.angle,24*(b.t-a.t));
+    orientation.premultiply(new THREE.Quaternion().setFromAxisAngle(a.axis,a.angle));
+  });
+}
+function rollAt(mesh,track,t) {
+  const [i,j] = bracket(track,t), a=track[i], b=track[j];
+  if (b.t<=a.t) return mesh.quaternion.copy(a.spin);
+  const u = clamp((t-a.t)/(b.t-a.t),0,1);
+  mesh.quaternion.setFromAxisAngle(a.axis,a.angle*u).multiply(a.spin);
+}
+
 
 // Text on a sprite (always faces the camera).
 function textSprite(text, bg, fg = '#fff', big = false) {
@@ -711,7 +1084,7 @@ function textSprite(text, bg, fg = '#fff', big = false) {
 // Keep labels readable from far away: grow them with the camera distance.
 function sizeLabel(s, base) {
   const d = camera.position.distanceTo(s.getWorldPosition(tmpV));
-  const k = base * clamp(d / 45, 0.55, 4.5);
+  const k = base * clamp(d / 45, 0.55, 6);
   s.scale.set(k * s.userData.aspect, k, 1);
 }
 const tmpV = new THREE.Vector3();
@@ -864,6 +1237,7 @@ const ANNOTATIONS = {
   slowmo(a, ctx) { ctx.slowmos.push(a); return null; },
 };
 
+
 // ============================================================
 // 7. LOAD — build a whole scene from one replay. Called at start, and
 //    again when a replay.json file is opened.
@@ -871,7 +1245,7 @@ const ANNOTATIONS = {
 let R = null;   // everything that belongs to the current replay
 
 function load(data) {
-  if (R) dispose(R.scene);
+  const previous = R;
   L = data.meta?.pitch?.length || 105;
   W = data.meta?.pitch?.width || 68;
   const tracks = buildTracks(data);
@@ -882,7 +1256,9 @@ function load(data) {
   };
   addLights(scene);
   const stadium = new THREE.Group();
-  buildPitch(stadium, teams); buildStadium(stadium, teams);
+  buildPitch(stadium); buildStadium(stadium, teams);
+  const blades = buildBlades();
+  stadium.add(blades);
   scene.add(stadium);
 
   // Goalkeepers: in each team, the player who starts closest to a goal line.
@@ -892,14 +1268,16 @@ function load(data) {
     if (!keepers[p.team] || d < keepers[p.team].d) keepers[p.team] = { id, d, side: s.x < L / 2 ? 'left' : 'right' };
   });
 
-  // Goals: the moments the ball is fully inside a goal (between the posts, under the bar).
+  // Keep the original scoring timestamp. Interpolate the line crossing for arm motion.
   const goals = [];
   let inside = false;
-  for (const b of tracks.ball) {
+  for (const [i,b] of tracks.ball.entries()) {
     const now = (b.x < 0 || b.x > L) && Math.abs(b.y - W / 2) < 3.66 && b.z < 2.44;
     if (now && !inside) {
       const side = b.x > L ? 'right' : 'left';
-      goals.push({ t: b.t, team: keepers.home?.side === side ? 'away' : 'home' });
+      const prev = tracks.ball[i-1];
+      const u = prev && prev.x!==b.x ? clamp(((side==='right'?L:0)-prev.x)/(b.x-prev.x),0,1) : 1;
+      goals.push({ crossing: prev ? mix(prev.t,b.t,u) : b.t, t: b.t, team: keepers.home?.side === side ? 'away' : 'home' });
     }
     inside = now;
   }
@@ -915,17 +1293,34 @@ function load(data) {
       shorts: team.shorts || '#15181e',
       socks: isKeeper ? '#15181e' : team.color,
     };
-    const a = makePlayer(kit, rand);
-    a.tag = textSprite(id.replace(/^\D+/, '') || id, team.color);
-    a.tag.position.y = 2.35;
+    const number = String(id).replace(/^\D+/, '') || String(id);
+    const a = makePlayer(kit, rand, number, isKeeper);
+    a.tag = textSprite(number, team.color);
+    a.tag.position.y = 2.42;
     a.root.add(a.tag);
     a.track = p.samples;
     scene.add(a.root);
     actors.set(id, a);
   });
 
+  // Orient the keeper's reaching arm from the recorded goal crossing.
+  for (const goal of goals) {
+    const keeper = actors.get(keepers[goal.team==='home'?'away':'home']?.id);
+    if (!keeper) continue;
+    const b = sampleAt(tracks.ball,goal.crossing,['x','y','z']);
+    const p = sampleAt(keeper.track,goal.crossing,['x','y'],['x','y']);
+    if (Math.hypot(p.x-b.x,p.y-b.y)<4) {
+      keeper.guard = {t:goal.crossing,side:Math.sign((b.y-p.y)*(b.x<L/2?1:-1))||1};
+    }
+  }
+
   // Ball, its glowing trail when it flies, and the "on the ball" ring.
-  const BR = 0.22;        // drawn twice its real size (11 cm radius) so it reads on a phone
+  const finisher = detectKicks(actors,tracks.ball);
+  prepareRoll(tracks.ball);
+  const BR = ART.ballRadius;
+  const ballShadow = flat(new THREE.Mesh(new THREE.PlaneGeometry(.56,.56),
+    new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false})));
+  scene.add(ballShadow);
   const ball = new THREE.Mesh(new THREE.SphereGeometry(BR, 32, 20), new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.45 }));
   ball.castShadow = true;
   const trail = [];
@@ -953,85 +1348,87 @@ function load(data) {
   const goalSide = last.x > L / 2 ? 'right' : 'left';
   const gkId = keepers.home?.side === goalSide ? keepers.home.id : keepers.away?.id;
 
+  if (previous) dispose(previous.scene);
   R = { data, tracks, scene, teams, goals, actors, ball, BR, trail, carrier, ctx, updaters,
-        attackDir: goalSide === 'right' ? 1 : -1, gkId, duration: tracks.duration, ballPos: new THREE.Vector3(), prevBall: null };
+        attackDir: goalSide === 'right' ? 1 : -1, gkId, duration: tracks.duration, ballPos: new THREE.Vector3(), ballShadow, blades };
 
   // UI that depends on the replay.
   $('title').textContent = data.meta?.title || 'Replay 3D';
   $('hname').textContent = teams.home.name; $('aname').textContent = teams.away.name;
   $('hcol').style.background = teams.home.color; $('acol').style.background = teams.away.color;
+  const select = $('subject');
+  select.replaceChildren();
+  actors.forEach((a,id) => {
+    const option = new Option(String(id),String(id));
+    option.selected = id===finisher;
+    select.add(option);
+  });
+  select.disabled = !actors.size;
   timeEl.max = R.duration;
-  firstFrame = true;
   seek(0);
 }
 
 function dispose(scene) {
+  const resources = new Set();
+  const shared = new Set([ballTex,glowTex,blobTex,dashTex]);
   scene.traverse(o => {
-    if (o.geometry && !Object.values(G).includes(o.geometry)) o.geometry.dispose();
+    if (o.geometry) resources.add(o.geometry);
+    if (o.skeleton) resources.add(o.skeleton);
+    if (o.shadow?.map) resources.add(o.shadow.map);
     for (const m of [].concat(o.material || [])) {
-      if (m.map && m.map !== ballTex && m.map !== glowTex && m.map !== blobTex && m.map !== dashTex) m.map.dispose();
-      if (![...matCache.values()].includes(m)) m.dispose();
+      resources.add(m);
+      for (const value of Object.values(m)) {
+        if (value?.isTexture && !shared.has(value)) resources.add(value);
+      }
     }
   });
+  resources.forEach(r => r.dispose());
 }
 
 // ============================================================
 // 8. UPDATE — put every actor where the data says, at time t.
 // ============================================================
-const sp = {}, sp2 = {}, sb = {};
-function updateScene(t, dt, now) {
+const sb = {};
+function updateScene(t) {
   const { actors, tracks, ball, BR, ballPos } = R;
   const b = sampleAt(tracks.ball, t, ['x', 'y', 'z'], ['z'], sb);
   ballPos.copy(toWorld(b.x, b.y, Math.max(0, b.z) + BR));
 
   actors.forEach(a => {
-    sampleAt(a.track, t, ['x', 'y', 'd'], ['x', 'y'], sp);
-    sampleAt(a.track, t + 0.1, ['x', 'y'], ['x', 'y'], sp2);
-    a.root.position.copy(toWorld(sp.x, sp.y));
-    // Velocity from where the player will be 0.1 s later.
-    const vx = (sp2.x - sp.x) / 0.1, vy = (sp2.y - sp.y) / 0.1, speed = Math.hypot(vx, vy);
-    // Face the run when moving, otherwise face the ball.
-    // Pitch velocity (vx, vy) is (vx, -vy) in the world; heading = atan2(x, z).
-    const want = speed > 0.8 ? Math.atan2(vx, -vy)
-      : Math.atan2(ballPos.x - a.root.position.x, ballPos.z - a.root.position.z);
-    let diff = want - a.heading; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-    a.heading += diff * (dt > 0.5 ? 1 : 1 - Math.exp(-dt * 10));
-    a.root.rotation.y = a.heading;
-    animatePlayer(a, sp.d * 2 * Math.PI / 3.2, speed);
-    a.tag.visible = showNumbers && camMode !== 'gk';
-    if (a.tag.visible) sizeLabel(a.tag, 0.5);
-  });
+    posePlayer(a,t,b);
+    a.tag.visible = showNumbers && camMode !== 'gk' && camMode !== 'field';
 
-  // Ball: roll it on the grass. The rotation axis is perpendicular to the
-  // movement, and the angle is distance / radius (a rolling wheel).
+  });
+  rollAt(ball,tracks.ball,t);
   ball.position.copy(ballPos);
-  if (R.prevBall) {
-    const dx = ballPos.x - R.prevBall.x, dz = ballPos.z - R.prevBall.z, d = Math.hypot(dx, dz);
-    if (d > 1e-4 && d < 5) ball.rotateOnWorldAxis(tmpV.set(dz / d, 0, -dx / d), d / BR);
-  }
-  R.prevBall = ballPos.clone();
+  R.ballShadow.position.set(ballPos.x,.018,ballPos.z);
+  R.ballShadow.material.opacity = .94/(1+Math.max(0,b.z)*2);
+  R.ballShadow.scale.setScalar(1+Math.min(2,Math.max(0,b.z)));
 
   // Trail: where the ball was over the last ~0.45 s, shown when it moves fast.
   const back = sampleAt(R.tracks.ball, t - 0.1, ['x', 'y', 'z'], ['z'], {});
   const fast = Math.hypot(b.x - back.x, b.y - back.y, b.z - back.z) / 0.1 > 9;
+  const showTrail = showAnno && fast && t > .1 && camMode !== 'field' && camMode !== 'gk';
   R.trail.forEach((s, i) => {
+    s.visible = showTrail;
+    if (!showTrail) return;
     const q = sampleAt(R.tracks.ball, t - (i + 1) * 0.025, ['x', 'y', 'z'], ['z'], {});
     s.position.copy(toWorld(q.x, q.y, Math.max(0, q.z) + BR));
     const k = 1 - i / R.trail.length;
     s.scale.setScalar(BR * 4.5 * k);
-    s.material.opacity = fast && t > 0.1 ? 0.55 * k : 0;
+    s.material.opacity = .28 * k;
   });
 
   // Ring under the player who has the ball (closest, within 1.3 m, ball low).
   let best = null, bd = 1.3;
   actors.forEach(a => { const d = Math.hypot(a.root.position.x - ballPos.x, a.root.position.z - ballPos.z); if (d < bd) { bd = d; best = a; } });
   const on = best && b.z < 1;
-  R.carrier.visible = !!on;
+  R.carrier.visible = showAnno && !!on && camMode !== 'field' && camMode !== 'gk';
   if (on) { R.carrier.position.set(best.root.position.x, 0.03, best.root.position.z); R.carrier.material.opacity = 0.85; }
 
   // Annotations.
   R.ctx.show = showAnno ? 1 : 0;
-  R.updaters.forEach(u => u(t, now));
+  R.updaters.forEach(u => u(t, t));
   const cap = showAnno && R.ctx.captions.filter(c => t >= c.start && t <= c.end).pop();
   if (cap && capEl.textContent !== cap.text) capEl.textContent = cap.text;
   capEl.classList.toggle('show', !!cap);
@@ -1051,12 +1448,20 @@ function updateScene(t, dt, now) {
 // ============================================================
 const PRESETS = {
   // Broadcast camera: high in the main stand at the halfway line, it pans to follow the ball.
-  tv: () => ({ pos: new THREE.Vector3(R.ballPos.x * 0.25, 32, W / 2 + 46), look: new THREE.Vector3(R.ballPos.x * 0.9, 0, R.ballPos.z * 0.5 - 3), fov: camera.aspect < 1 ? 50 : 30 }),
+  tv: () => ({ pos: new THREE.Vector3(R.ballPos.x * 0.4, 25, W / 2 + 27), look: new THREE.Vector3(R.ballPos.x * 0.98, 0, R.ballPos.z * 0.83 - 2), fov: camera.aspect < 1 ? 50 : 29 }),
   // Behind the ball, low, looking towards the goal being attacked.
   follow: () => {
     const d = R.attackDir, b = R.ballPos;
-    const side = camera.aspect < 1 ? 3 : 9;            // on a vertical screen, stay right behind the ball
-    return { pos: new THREE.Vector3(b.x - d * 17, 7.5, b.z + side), look: new THREE.Vector3(b.x + d * 9, 0.8, b.z - 1), fov: camera.aspect < 1 ? 62 : 45 };
+    const side = camera.aspect < 1 ? 2 : 6;            // on a vertical screen, stay right behind the ball
+    return { pos: new THREE.Vector3(b.x - d * 12, 4.7, b.z + side), look: new THREE.Vector3(b.x + d * 5, 0.9, b.z - 1), fov: camera.aspect < 1 ? 62 : 45 };
+  },
+  // Offset touchline dolly. The side stays fixed when the player turns.
+  field: () => {
+    const id = $('subject').value, d = R.attackDir;
+    const player = R.actors.get(id) || [...R.actors.values()][$('subject').selectedIndex];
+    const p = player?.root.position || R.ballPos, portrait = camera.aspect<1;
+    const pos = new THREE.Vector3(p.x-d*(portrait?4.7:3.55),1.25,p.z-(portrait?2.45:3.55));
+    return {pos,look:new THREE.Vector3(p.x+d*(portrait?.38:.76),.94,p.z),fov:portrait?41:35};
   },
   // Straight above the centre spot, high enough for the whole pitch to fit.
   top: () => {
@@ -1075,17 +1480,34 @@ let camMode = 'tv', firstFrame = true, camFov = 30;
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 function updateCamera(dt) {
   const p = PRESETS[camMode]();
-  const k = firstFrame ? 1 : 1 - Math.exp(-dt * 3.5);   // frame-rate independent smoothing
+  // The tracking shot is rigidly attached to the trajectory once in place.
+  const tracking = camMode==='field' && camPos.distanceToSquared(p.pos)<1.5;
+  const k = firstFrame || tracking ? 1 : 1 - Math.exp(-dt * (camMode==='field' ? 13 : 4.5));
   firstFrame = false;
   camPos.lerp(p.pos, k); camLook.lerp(p.look, k);
   camFov += (p.fov - camFov) * k;
+  const high = Math.max(0,camPos.y-28);
+  R.scene.fog.near = 48+high;
+  R.scene.fog.far = 182+high;
   camera.position.copy(camPos);
   camera.fov = camFov;
   camera.updateProjectionMatrix();
   camera.lookAt(camLook);
+  // Keep the regulation size nearby, and a readable minimum in tactical views.
+  const scale = clamp(camPos.distanceTo(R.ballPos)/30,1,2.1);
+  R.ball.scale.setScalar(scale);
+  R.ball.position.y = R.ballPos.y+R.BR*(scale-1);
+  R.blades.visible = camPos.y < 3.2;
+  R.actors.forEach(a => {
+    if (!a.tag.visible) return;
+    sizeLabel(a.tag,.61);
+    a.tag.center.y = camMode==='top' ? -.3 : .5;
+  });
   const gk = R.actors.get(R.gkId);
   if (gk) gk.root.visible = camMode !== 'gk';          // don't see the inside of his head
+  return camPos.distanceToSquared(p.pos)>.00001 || camLook.distanceToSquared(p.look)>.00001 || Math.abs(camFov-p.fov)>.002;
 }
+
 
 // ============================================================
 // 10. PLAYBACK + UI — the clock, freeze-frames, slow motion, buttons.
@@ -1096,21 +1518,27 @@ let t = 0, playing = false, hold = 0, showAnno = true, showNumbers = true;
 
 function seek(v) {
   t = clamp(v, 0, R.duration);
+  dirty = true;
   hold = 0;
   // Freezes after the new time will trigger again; earlier ones won't.
   R.ctx.freezes.forEach(f => f.done = f.t < t - 1e-6);
   timeEl.value = t;
+  firstFrame = true;
 }
 function setPlaying(on) {
   if (on && t >= R.duration) seek(0);                  // replay from the start
   playing = on;
+  dirty = true;
   playBtn.textContent = on ? '❚❚ Pause' : '▶ Lecture';
 }
 function setCam(mode) {
   camMode = mode;
+  dirty = true;
+  $('subject').hidden = mode !== 'field';
   document.querySelectorAll('[data-cam]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cam === mode));
 }
 const toggle = (btn, fn) => btn.addEventListener('click', () => {
+  dirty = true;
   const on = btn.getAttribute('aria-pressed') !== 'true';
   btn.setAttribute('aria-pressed', on); fn(on);
 });
@@ -1123,7 +1551,7 @@ document.querySelectorAll('[data-cam]').forEach(b => b.addEventListener('click',
 addEventListener('keydown', e => {
   if (e.target.closest('select,input')) return;
   if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
-  const cams = { Digit1: 'tv', Digit2: 'follow', Digit3: 'top', Digit4: 'gk' };
+  const cams = { Digit1: 'tv', Digit2: 'follow', Digit3: 'top', Digit4: 'gk', Digit5: 'field' };
   if (cams[e.code]) setCam(cams[e.code]);
   if (e.code === 'KeyA') $('tAnn').click();
   if (e.code === 'KeyV') $('tVert').click();
@@ -1148,13 +1576,20 @@ function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
+  dirty = firstFrame = true;
 }
 new ResizeObserver(resize).observe(stage);
 
+let dirty = true;
+$('subject').addEventListener('change', () => { dirty = firstFrame = true; });
 let prev = performance.now();
 function loop(now) {
   const dt = Math.min(0.1, (now - prev) / 1000);
   prev = now;
+  if (!dirty && !playing) {
+    requestAnimationFrame(loop);
+    return;
+  }
   let frozen = false;
   if (playing) {
     if (hold > 0) { hold -= dt; frozen = true; }
@@ -1171,8 +1606,8 @@ function loop(now) {
   const slowNow = playing && !frozen && R.ctx.slowmos.find(s => t >= s.start && t < s.end);
   badgeEl.textContent = frozen ? 'ARRÊT SUR IMAGE' : slowNow ? 'RALENTI' : badgeEl.textContent;
   badgeEl.classList.toggle('show', showAnno && (frozen || !!slowNow));
-  updateScene(t, dt, now / 1000);
-  updateCamera(dt);
+  updateScene(t);
+  dirty = updateCamera(dt);
   renderer.render(R.scene, camera);
   requestAnimationFrame(loop);
 }

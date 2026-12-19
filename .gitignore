@@ -15,3 +15,7 @@ clips/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local viewer development
+node_modules/
+/Foot3D-Replay.html

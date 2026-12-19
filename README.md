@@ -8,6 +8,40 @@ foot3d takes a short broadcast clip of a football action, works out where every 
 
 ---
 
+## Lancer le replay
+
+Ouvrir `engine/index.html` dans Chrome, Edge ou Firefox avec WebGL activé. La page du dépôt charge Three.js r128 sur Internet. Aucun serveur ni environnement Python ne sont nécessaires pour regarder l’action.
+
+- **Espace** lance la lecture ou la met en pause. Le curseur permet de revoir une action.
+- **1 à 5** sélectionnent les vues télé, ballon, dessus, gardien et terrain.
+- **Terrain** permet de choisir le joueur dans la liste. Sur l’exemple, suivre H11 vers 5,8 s puis H9 vers 6,4 s. La vitesse 0,25× facilite l’inspection de la frappe.
+- **A** masque les annotations et les aides visuelles. **V** passe au format 9:16. Les dossards restent imprimés quand les numéros flottants sont masqués.
+- **Ouvrir un replay.json** charge une autre séquence locale au format décrit ci-dessous.
+
+Le moteur restitue des positions enregistrées. Les courses, les appuis et les gestes de frappe sont des estimations visuelles. Le joueur suivi reste piloté par les données du replay.
+
+### Développement
+
+Depuis la racine, reconstruire la page après une modification de `engine/template.html` ou de `engine/src/` avec Python 3.9 ou plus récent.
+
+```sh
+python engine/build.py
+python engine/build.py data/example_counter_attack.json -o demo.html
+```
+
+Pour produire un fichier autonome et exécuter les tests Chromium, utiliser Node.js et npm. L’option `--offline` incorpore Three.js et sa licence et utilise les polices système.
+
+```sh
+npm install --no-save --package-lock=false three@0.128.0 playwright
+npx playwright install chromium
+python engine/build.py --offline node_modules/three -o Foot3D-Replay.html
+node tests/viewer.cjs Foot3D-Replay.html
+```
+
+La variable d’environnement `CHROMIUM` peut aussi pointer vers un exécutable local. Les tests utilisent la contre-attaque fournie par défaut.
+
+Voir [l’architecture](ARCHITECTURE.md), [les étapes](ROADMAP.md), [le journal des versions](CHANGELOG.md) et [les tâches restantes](TODO.md).
+
 ## How it works
 
 ```
@@ -44,7 +78,7 @@ Each phase ends with a concrete result you can see.
 - [x] Pitch to scale (105 × 68 m) in three.js, in a night stadium (shadows, stands, floodlights)
 - [x] Players and ball loaded from a `replay.json` file (format below), with running animation
 - [x] Smooth movement between keyframes (Catmull-Rom interpolation)
-- [x] Camera presets: broadcast view, top view, goalkeeper view, follow-the-ball
+- [x] Camera presets: broadcast view, top view, goalkeeper view, follow-the-ball, player-level tracking
 - [x] Annotations: arrows, highlighted zones, passing lanes, freeze-frame, slow motion
 - [ ] Export as a vertical 1080×1920 video
 
@@ -96,7 +130,8 @@ Each phase ends with a concrete result you can see.
 **Done when:** clip in → 3D replay out, with only light manual fixes.
 
 ### Phase 8 — Extras
-- [ ] Body poses instead of simple figures
+- [x] Procedural body poses, printed kits and goalkeeper reactions
+- [ ] Poses tracked from real footage
 - [ ] Automatic camera direction
 - [ ] Side-by-side: broadcast clip vs 3D replay
 

@@ -20,3 +20,7 @@
 - New annotations: highlight, zone, passing lane, caption, freeze-frame, slow motion (see the README table).
 - The engine page is now built from `engine/template.html` with `python engine/build.py data/<file>.json`. A button also opens any replay.json from the computer.
 - Next: export the replay as a 1080×1920 video.
+
+## 2026-12-20 — Phase 1, animation et rendu
+
+Les caméras proches montrent désormais les appuis, les numéros imprimés et les gestes déduits des pistes. Une première détection confondait la réception de H11 à 3,6 s avec une frappe. Mesurer aussi la séparation du ballon après le contact permet d’écarter ce cas. Le test Chromium surveille les trois départs retenus à 2,2 s, 5,8 s et 6,4 s.
