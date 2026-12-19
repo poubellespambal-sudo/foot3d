@@ -8,28 +8,28 @@ foot3d takes a short broadcast clip of a football action, works out where every 
 
 ---
 
-## Lancer le replay
+## Run the replay
 
-Ouvrir `engine/index.html` dans Chrome, Edge ou Firefox avec WebGL activé. La page du dépôt charge Three.js r128 sur Internet. Aucun serveur ni environnement Python ne sont nécessaires pour regarder l’action.
+Open `engine/index.html` in Chrome, Edge or Firefox (WebGL on). The page loads three.js r128 from the Internet. No server and no Python are needed to watch an action.
 
-- **Espace** lance la lecture ou la met en pause. Le curseur permet de revoir une action.
-- **1 à 5** sélectionnent les vues télé, ballon, dessus, gardien et terrain.
-- **Terrain** permet de choisir le joueur dans la liste. Sur l’exemple, suivre H11 vers 5,8 s puis H9 vers 6,4 s. La vitesse 0,25× facilite l’inspection de la frappe.
-- **A** masque les annotations et les aides visuelles. **V** passe au format 9:16. Les dossards restent imprimés quand les numéros flottants sont masqués.
-- **Ouvrir un replay.json** charge une autre séquence locale au format décrit ci-dessous.
+- **Space** plays or pauses. Drag the slider to replay a moment.
+- **1 to 5** switch between the broadcast, ball, top, goalkeeper and field-level cameras.
+- **Terrain** (field camera) follows the player picked in the list. On the example, follow H11 around 5.8 s, then H9 around 6.4 s. Speed 0.25× helps to inspect a strike.
+- **A** hides annotations and visual aids. **V** switches to the 9:16 framing. Shirt numbers stay printed when the floating labels are hidden.
+- **Ouvrir un replay.json** loads another local action in the format below.
 
-Le moteur restitue des positions enregistrées. Les courses, les appuis et les gestes de frappe sont des estimations visuelles. Le joueur suivi reste piloté par les données du replay.
+The engine replays recorded positions. Running, footwork and kicking motions are visual estimates; the data still drives where each player is.
 
-### Développement
+### Development
 
-Depuis la racine, reconstruire la page après une modification de `engine/template.html` ou de `engine/src/` avec Python 3.9 ou plus récent.
+From the repo root, rebuild the page after changing `engine/template.html` or `engine/src/` (Python 3.9+):
 
 ```sh
 python engine/build.py
 python engine/build.py data/example_counter_attack.json -o demo.html
 ```
 
-Pour produire un fichier autonome et exécuter les tests Chromium, utiliser Node.js et npm. L’option `--offline` incorpore Three.js et sa licence et utilise les polices système.
+To build a fully standalone file and run the Chromium tests, use Node.js and npm. `--offline` embeds three.js and its licence, and uses system fonts.
 
 ```sh
 npm install --no-save --package-lock=false three@0.128.0 playwright
@@ -38,9 +38,9 @@ python engine/build.py --offline node_modules/three -o Foot3D-Replay.html
 node tests/viewer.cjs Foot3D-Replay.html
 ```
 
-La variable d’environnement `CHROMIUM` peut aussi pointer vers un exécutable local. Les tests utilisent la contre-attaque fournie par défaut.
+The `CHROMIUM` environment variable can point to a local Chromium executable. The tests use the bundled counter-attack.
 
-Voir [l’architecture](ARCHITECTURE.md), [les étapes](ROADMAP.md), [le journal des versions](CHANGELOG.md) et [les tâches restantes](TODO.md).
+See also [ARCHITECTURE.md](ARCHITECTURE.md) (how the engine is organised) and [TODO.md](TODO.md) (known issues).
 
 ## How it works
 
@@ -80,7 +80,9 @@ Each phase ends with a concrete result you can see.
 - [x] Smooth movement between keyframes (Catmull-Rom interpolation)
 - [x] Camera presets: broadcast view, top view, goalkeeper view, follow-the-ball, player-level tracking
 - [x] Annotations: arrows, highlighted zones, passing lanes, freeze-frame, slow motion
-- [ ] Export as a vertical 1080×1920 video
+- [x] Articulated players with footwork (inverse kinematics) and kicking motions
+- [ ] Export as a vertical 1080×1920 video, in sync with the annotations
+- [ ] Check receptions, dribbles and dives on more than one action
 
 **Done when:** a hand-written 10-second action plays in 3D and exports as a video.
 

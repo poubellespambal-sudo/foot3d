@@ -1,26 +1,26 @@
-# Architecture du moteur Foot3D
+# foot3d engine architecture
 
-## Assemblage
+## How the page is built
 
-`engine/build.py` insère les fichiers déclarés par les commentaires `include` de `engine/template.html`, puis le JSON du replay échappé. Le résultat versionné est `engine/index.html`. Les scripts partagent une portée lexicale pour que le fichier fonctionne en accès local. Le mode hors ligne intègre également Three.js r128 avec sa licence.
+`engine/build.py` replaces each `/* include: file.js */` comment in `engine/template.html` with that file from `engine/src/`, then inserts the replay JSON (escaped). The result, `engine/index.html`, is committed. All scripts share one scope so the page works when opened straight from disk. The `--offline` option also embeds three.js r128 and its licence.
 
-## Responsabilités
+## Who does what
 
-| Fichier dans `engine/src/` | Fonction |
+| File in `engine/src/` | Role |
 | --- | --- |
-| `config.js` | Dimensions du squelette, limites de cadence, fenêtres de frappe, rayon du ballon et budget des ombres. |
-| `tracks.js` | Tri des échantillons, recherche dichotomique, interpolation des positions et cumul de phase. |
-| `athlete.js` | Maillage articulé par joueur, pondération aux articulations, impression des maillots, accessoires et ombres de contact. |
-| `motion.js` | Calcul de la pose à un instant donné, cinématique inverse des jambes, détection des frappes et rotation du ballon. |
-| `pitch.js` | Texture du terrain, fibres, usure, lignes, drapeaux et brins de gazon autour de la caméra. |
-| `stadium.js` | Anneaux de tribunes, loges, éclairage, affichage périphérique et ciel. |
-| `camera.js` | Cinq cadrages, transitions, visibilité des étiquettes et taille apparente du ballon. |
-| `annotations.js` | Annotations tactiques et fenêtres temporelles de pause ou de ralenti. |
+| `config.js` | Skeleton sizes, cadence limits, kick timing windows, ball radius, shadow budget. |
+| `tracks.js` | Sorts samples, binary search, position interpolation, running-phase accumulation. |
+| `athlete.js` | Articulated mesh per player, joint weights, printed shirts, accessories, contact shadows. |
+| `motion.js` | Pose at a given time, leg inverse kinematics, kick detection, ball spin. |
+| `pitch.js` | Pitch texture, fibres, wear, lines, corner flags, grass blades near the camera. |
+| `stadium.js` | Stand rings, boxes, lighting, LED boards, sky. |
+| `camera.js` | Five camera presets, transitions, label visibility, apparent ball size. |
+| `annotations.js` | Tactical annotations and freeze / slow-motion windows. |
 
-Le gabarit orchestre la lecture, les commandes, les buts, le chargement et la libération des ressources. La caméra suit les positions sans modifier les pistes. Les coordonnées du replay sont en mètres. Le monde Three.js utilise `(x − longueur/2, z, largeur/2 − y)`. L’avant du joueur est son axe local +Z.
+The template runs playback, controls, goals, loading and freeing resources. The camera follows positions without changing the tracks. Replay coordinates are in metres; the three.js world is `(x − length/2, z, width/2 − y)`. A player's front is its local +Z axis.
 
-## Rendu et vérification
+## Rendering and checks
 
-La pose dépend du temps du replay. Seule la transition entre caméras utilise le temps réel. Le ballon garde un rayon de 11 cm à proximité. Les vues lointaines le grossissent pour garder sa trajectoire lisible. Le gazon géométrique est réservé aux vues basses. Une seule source projette les ombres et le rendu s’arrête en pause après stabilisation de la caméra.
+Poses depend on replay time only; only camera transitions use real time. Near the camera the ball keeps its real 11 cm radius; far views enlarge it so its path stays readable. 3D grass blades are only used in low views. One light casts shadows, and rendering stops while paused once the camera has settled.
 
-`tests/viewer.cjs` instrumente une copie en mémoire de la version autonome. Il vérifie la pose après un retour arrière, les appuis, la frappe, les cinq caméras, le score, les effets de lecture, le portrait et le rechargement. Le rendu logiciel aide à détecter les erreurs WebGL. Il ne prédit pas la fluidité sur une carte graphique donnée.
+`tests/viewer.cjs` instruments an in-memory copy of the offline build. It checks the pose after seeking back, foot contact, the strikes, the five cameras, the score, playback effects, portrait mode and reloading. Software rendering catches WebGL errors; it does not tell how smooth it will be on a given GPU.

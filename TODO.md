@@ -1,8 +1,8 @@
-# Tâches restantes
+# Known issues and next tasks
 
-- [ ] Permettre d’indiquer les contacts et le pied utilisés dans le JSON. La position à 0,8 s dans l’exemple ne permet pas de confirmer la récupération annoncée de H4, placé à plus de 2 m du ballon.
-- [ ] Vérifier les changements de direction et les appuis latéraux avec des trajectoires bruitées. Distinguer une réception, une conduite et un tacle.
-- [ ] Animer le plongeon complet et la déformation du filet. La réaction du gardien utilise aujourd’hui le dernier but enregistré contre son équipe.
-- [ ] Améliorer les visages, les coiffures et la diversité des silhouettes. Le public repose sur une texture procédurale statique.
-- [ ] Mesurer les temps de trame sur PC et mobile et régler la densité des brins et la résolution des ombres en conséquence.
-- [ ] Ajouter l’export vertical, tester plusieurs replays et contrôler les masquages en vue Terrain.
+- [ ] Let the JSON say who touches the ball and with which foot. In the example, H4 is said to win the ball at 0.8 s but stands more than 2 m from it.
+- [ ] Check direction changes and side steps on noisy tracks. Tell a first touch, a dribble and a tackle apart.
+- [ ] Animate the full goalkeeper dive and the net moving. The keeper's reaction currently uses the last goal recorded against his team.
+- [ ] Better faces, hair and body variety. The crowd is a static procedural texture.
+- [ ] Measure frame times on PC and mobile, then tune grass density and shadow resolution.
+- [ ] Test several replays and check what the field camera hides.
