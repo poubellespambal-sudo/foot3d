@@ -35,7 +35,7 @@ Each phase ends with a concrete result you can see.
 ### Phase 0 — Setup
 - [x] Create the GitHub repo and this README
 - [x] Learn the Git basics: `clone`, `add`, `commit`, `push`
-- [ ] Set up a Python virtual environment and a `requirements.txt`
+- [x] Set up a Python virtual environment and a `requirements.txt`
 - [x] Start a `DEVLOG.md`: what worked, what broke, screenshots
 
 **Done when:** the repo is online and the first commit is pushed.

@@ -1,0 +1,7 @@
+# Python dependencies for foot3d.
+# Install inside the virtual environment:  pip install -r requirements.txt
+# More packages (ultralytics, supervision...) will be added in Phase 3.
+
+numpy>=1.26        # arrays: positions, homography maths
+opencv-python>=4.9 # read video frames, draw boxes, compute homographies
+matplotlib>=3.8    # quick 2D plots (radar view, debugging)
