@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foot3D · France et Espagne</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080e18;color:#f5f7fb;font:15px Arial,sans-serif;--accent:#bbf572}
+main{width:min(1440px,100%);margin:auto;padding:0 4vw}
+header,nav,footer,.row{display:flex;align-items:center;gap:12px}
+header,footer{justify-content:space-between}
+header{height:9vh;border-bottom:1px solid #ffffff20}
+b.logo{font:italic 1000 26px Arial;letter-spacing:-1.8px}
+.logo span,small{color:var(--accent)}
+small,header em,footer{font:700 11px/1.5 Arial;letter-spacing:1.6px;text-transform:uppercase}
+header em,footer{color:#92a3bb}
+section{display:grid;grid-template-columns: minmax(0,1.9fr) minmax(285px,1fr);gap:3vw;padding:3vh 0}
+#stage{min-height:570px;height:80vh;position:relative;overflow:hidden;border-radius:20px;cursor:grab;touch-action:none;isolation:isolate;
+background:radial-gradient(ellipse at 50% 40%,var(--glow),#0b1424 79%)}
+#stage:active{cursor:grabbing}#stage canvas{position:absolute;width:100%;height:100%;inset:0;z-index:1}
+#stage:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 52% 8% at 50% 89%,#98b5cd33,transparent)}
+#digit{position:absolute;left:2%;top:5%;font:900 clamp(120px,22vw,350px)/1 Arial;letter-spacing:-.08em;color:#ffffff0d;pointer-events:none}
+#country{position:absolute;top:24px;left:24px}
+aside{display:flex;flex-direction:column;justify-content:center;min-width:0}
+button{color:#ebf1fa;font:600 14px Arial;cursor:pointer;border:1px solid #ffffff24;background:#0e1828;border-radius:8px;padding:12px}
+button:hover{border-color:#b9c9de}button[aria-pressed=true]{color:#0a1424;background:var(--accent);border-color:var(--accent)}
+nav button{flex:1}
+h1{font:900 clamp(36px,4.35vw,64px)/1 Arial;letter-spacing:-.055em;margin:10px 0 16px;overflow-wrap:anywhere}
+#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:12px 0 18px}
+#list button{display:flex;gap:8px;align-items:center;text-align:left;padding:9px 5px;font-size:clamp(12px,1vw,15px)}
+#list span{opacity:.63;font:normal 13px monospace;min-width:22px;text-align:right}
+#views{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);z-index:3;gap:5px}
+#views button{white-space:nowrap;padding:10px 14px}
+#actions{gap:6px;flex-wrap:wrap}#actions button{flex:auto}
+footer{padding-bottom:12px;letter-spacing:.7px;font-size:10px}
+@media(max-width:750px){
+  section{display:block}#stage{height:61svh;min-height:390px}aside{padding:18px 0}
+  header em{font-size:9px;letter-spacing:.6px}header{height:58px}#digit{font-size:36vw}#country{top:12px;left:14px}
+  footer{flex-wrap:wrap}#views button{font-size:12px;padding:8px 11px}#views{bottom:8px}
+  #list{grid-template-columns:repeat(auto-fit,minmax(127px,1fr))}#list button{padding:12px 3px}
+}
+</style>
+<main>
+<header><b class="logo">FOOT<span>3D</span></b><em>France &nbsp; / &nbsp; Espagne &nbsp; · &nbsp; 2026</em></header>
+<section>
+<div id="stage">
+  <div id="digit"></div><small id="country"></small>
+  <div class="row" id="views">
+    <button data-view="full">Silhouette</button><button data-view="chest">Maillot</button><button data-view="head">Visage</button>
+  </div>
+</div>
+<aside>
+<small id="role"></small><h1 id="name"></h1>
+<nav><button data-team="fra26">France</button><button data-team="esp26">Espagne</button></nav>
+<div id="list"></div>
+<div class="row" id="actions"><button id="turn">Face / dos</button><button id="spin" aria-pressed="false">Rotation</button><button id="run" aria-pressed="false">Course</button></div>
+</aside>
+</section>
+<footer><span>Glisse le joueur pour le faire pivoter</span><span>25 modèles 3D · Proportions estimées</span></footer>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+/* include: primitives.js */
+/* include: config.js */
+if(!window.THREE) throw new Error('Three.js indisponible');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=.81;
+const ANISO=renderer.capabilities.getMaxAnisotropy();
+stage.append(renderer.domElement);
+/* include: contact-shadow.js */
+/* include: squads.js */
+/* include: portrait.js */
+/* include: hair.js */
+/* include: athlete.js */
+/* include: tracks.js */
+/* include: motion.js */
+/* include: studio-pose.js */
+/* include: studio.js */
+}
+</script>
+</html>

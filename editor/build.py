@@ -14,12 +14,14 @@ sys.path.insert(0, str(HERE.parent / "engine"))
 from build import assemble  # noqa: E402  (engine/build.py)
 
 
-def build(offline=None):
+def build(offline=None, action=""):
     template = (HERE / "template.html").read_text(encoding="utf-8")
-    for module in ("camera-motion.js", "camera-tracking.js"):
+    template = template.replace("/* include: squads.js */", (HERE.parent / "engine/src/squads.js").read_text(encoding="utf-8"))
+    for module in ("camera-motion.js", "camera-tracking.js", "france-espagne.js"):
         include = f"/* include: {module} */"
         assert template.count(include) == 1
         template = template.replace(include, (HERE / module).read_text(encoding="utf-8"))
+    template = template.replace('data-start=""', f'data-start="{action}"')
     engine = assemble(offline)
     # "<" escaped so the viewer's own </script> tags can't end ours.
     js = json.dumps(engine, ensure_ascii=False).replace("<", r"\u003c")
@@ -32,6 +34,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-o", "--output", type=Path, default=HERE / "index.html")
     parser.add_argument("--offline", type=Path, help="Local three@0.128.0 package directory")
+    parser.add_argument("--action", choices=["centre", "penalty", "porro"], default="")
     args = parser.parse_args()
-    args.output.write_text(build(args.offline), encoding="utf-8")
+    args.output.write_text(build(args.offline, args.action), encoding="utf-8")
     print(f"{args.output} built")

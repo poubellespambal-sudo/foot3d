@@ -6,19 +6,23 @@ function cadence(speed) {
 // velocity. This is purely visual: it never changes the recorded trajectories.
 function detectKicks(actors, ball) {
   let last = -Infinity, finisher;
+  const touches = [...actors.values()].filter(p=>p.motion?.touch);
   for (let i=1; i<ball.length-1; i++) {
     const b = ball[i], a = ball[i-1], c = ball[i+1];
     if (b.z>.32 || b.t-last<.38 || c.t<=b.t || a.t>=b.t) continue;
     const dx = (c.x-b.x)/(c.t-b.t), dz = (b.y-c.y)/(c.t-b.t);
     const change = Math.hypot(dx-(b.x-a.x)/(b.t-a.t), dz-(a.y-b.y)/(b.t-a.t));
-    if (Math.hypot(dx,dz)<8 || change<5) continue;
+    // An authored one-touch pass can redirect a fast ball even when the
+    // short return falls below the usual automatic detection threshold.
+    const scripted = touches.find(p=>Math.abs(p.motion.touch.t-b.t)<.001);
+    if (!scripted && (Math.hypot(dx,dz)<8 || change<5)) continue;
     let nearest, range = ART.kickRange;
     actors.forEach((actor,id) => {
       const track = actor.track;
       if (track[0].t>b.t || track[track.length-1].t<b.t) return;
       const p = sampleAt(track,b.t,['x','y'],['x','y']);
       const d = Math.hypot(b.x-p.x,b.y-p.y);
-      if (d>=range) return;
+      if (d>=range || (scripted && scripted!==actor)) return;
       range = d;
       nearest = {actor,id,angle:Math.atan2(b.x-p.x,p.y-b.y)};
     });
@@ -29,9 +33,9 @@ function detectKicks(actors, ball) {
     // skip ambiguous back-heels instead of twisting the body through 180°.
     const dest = sampleAt(nearest.actor.track,c.t,['x','y'],['x','y']);
     const separation = (Math.hypot(c.x-dest.x,c.y-dest.y)-range)/(c.t-b.t);
-    if (separation<3 || Math.abs(diff)>1.65) continue;
+    if (separation<3 || (!scripted && Math.abs(diff)>1.65)) continue;
     const facing = aim + .72*diff;
-    nearest.actor.kicks.push({t:b.t, facing, side:diff>0?1:-1, reach:clamp(range-.275,.12,.53), height:b.z});
+    nearest.actor.kicks.push({t:b.t, facing, side:scripted?.motion.touch.side || (diff>0?1:-1), reach:clamp(range-.275,.12,.53), height:b.z});
     last = b.t;
     finisher = nearest.id;
   }
@@ -77,6 +81,7 @@ function posePlayer(p,t,ball) {
   if (event) heading += wrapAngle(event.facing-heading)*kick;
   p.root.position.set(mid.x-L/2,0,W/2-mid.y);
   p.root.rotation.y = heading;
+  p.hips.rotation.set(0,0,0);
   const turn = moving*clamp((vx*(prev.y+next.y-2*mid.y)+vz*(prev.x+next.x-2*mid.x))*.36,-.19,.19);
   const cycle = (mid.phase+p.offset)%1, wave = Math.sin(cycle*2*Math.PI);
   const inhale = Math.sin(t*3.4+p.offset*6.28);
@@ -136,6 +141,39 @@ function posePlayer(p,t,ball) {
       arm.upper.rotation.x = mix(arm.upper.rotation.x,leading?-.28:-.85,reach);
       arm.elbow.rotation.x = mix(arm.elbow.rotation.x,-.14,reach);
     }
+  });
+  if (p.motion) specialPose(p,t);
+}
+
+// Blend from the running skeleton, keeping the player track at ground
+// level. Timed from the source keys, so a backwards seek restores the pose.
+function specialPose(p,t) {
+  const {type,side=1} = p.motion;
+  const dt=t-p.motion.t;
+  if (!(dt>0) || (type!=='dive' && type!=='fall')) return;
+  const dive=type==='dive';
+  const u=smooth(0,dive?.62:.54,dt);
+  const tilt=u*1.52;
+  if (dive) {
+    const front=p.track[0].x<L/2 ? Math.PI/2 : -Math.PI/2;
+    p.root.rotation.y+=wrapAngle(front-p.root.rotation.y)*smooth(0,.15,dt);
+  }
+  p.hips.position.y=mix(p.hips.position.y,dive?.24:.2,u)+(dive?.25:.12)*Math.sin(Math.PI*u);
+  p.hips.rotation.set(dive?0:tilt,0,dive?-side*tilt:.24*u);
+  p.body.rotation.x=mix(p.body.rotation.x,dive?0:-.14,u);
+  p.body.rotation.z*=1-u;
+  p.head.rotation.x=mix(p.head.rotation.x,-.34,u);
+  p.legs.forEach((leg,i)=>{
+    const s=i*2-1;
+    leg.contact.visible=false;
+    leg.thigh.rotation.x=mix(leg.thigh.rotation.x,-.21-.15*s,u);
+    leg.thigh.rotation.z=mix(leg.thigh.rotation.z,.06*s,u);
+    leg.knee.rotation.x=mix(leg.knee.rotation.x,.55+.26*s,u);
+    leg.foot.rotation.x=mix(leg.foot.rotation.x,.34,u);
+    const arm=p.arms[i], v=smooth(0,.36,dt);
+    arm.upper.rotation.z=mix(arm.upper.rotation.z,s*(dive?2.78:1.75),v);
+    arm.upper.rotation.x=mix(arm.upper.rotation.x,dive?-.17:-.35,v);
+    arm.elbow.rotation.x=mix(arm.elbow.rotation.x,dive?-.17:-.61,v);
   });
 }
 

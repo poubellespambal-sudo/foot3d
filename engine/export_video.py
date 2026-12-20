@@ -65,7 +65,7 @@ def export(replay, output, camera="tv", fps=30, subject=None, annotations=True,
             page.click("#tVert")
             if not annotations:
                 page.click("#tAnn")
-            if not numbers:
+            if not numbers and page.get_attribute("#tNum", "aria-pressed") == "true":
                 page.click("#tNum")
             page.click(f'[data-cam="{camera}"]')
             if subject:

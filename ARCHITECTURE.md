@@ -1,5 +1,13 @@
 # foot3d engine architecture
 
+## Player assets and editable highlights
+
+Edit facial landmarks in `engine/src/portrait.js` and hairstyles in `engine/src/hair.js`. They share skull sections in millimetres. Hair locks follow curved paths and attach to the head bone. The face and jersey share a 1024 × 512 texture. In `athlete.js`, two index ranges share the same positions, skin weights and normals. The camera selects the lighter range at 10 m from the head. Model inspection always uses full detail. The gallery test checks each profile, both index ranges and resource disposal.
+
+`engine/src/squads.js` supplies the squad identifiers, kits and appearance parameters. The editor embeds the same catalogue. A match requires a squad key, number and player name to avoid assigning an old appearance to a renamed player. Unmatched players retain seeded defaults. `portrait.js` maps facial features onto a shaped skull. `athlete.js` builds one skinned mesh and one shared face and shirt atlas per actor. Knee and elbow rings blend weights between bones. Separate planes provide contact shadows.
+
+`engine/build.py --studio` assembles `studio-template.html`. The studio and the replay share the skeleton, materials, neutral pose and gait. The studio disposes of the previous model before rendering its replacement. `editor/france-espagne.js` generates ordinary project keys in metres and seconds. Timed entries in `players[].motion` describe optional falls, dives or a striking foot. They affect skeletal animation only. Camera calibration and media are independent of these authored keys.
+
 ## How the page is built
 
 `engine/build.py` replaces each `/* include: file.js */` comment in `engine/template.html` with that file from `engine/src/`, then inserts the replay JSON (escaped). The result, `engine/index.html`, is committed. All scripts share one scope so the page works when opened straight from disk. The `--offline` option also embeds three.js r128 and its licence.

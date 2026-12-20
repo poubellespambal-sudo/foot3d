@@ -18,6 +18,7 @@ header p{margin:0;color:var(--mute);font-size:15px}
 main{max-width:1240px;margin:0 auto;padding:0 16px 32px}
 #stage{position:relative;height:min(66vh,660px);min-height:320px;border-radius:14px;overflow:hidden;background:#05080f;margin-inline:auto}
 #stage.vert{height:auto;min-height:0;aspect-ratio:9/16;width:min(100%,calc(min(80vh,820px)*9/16))}
+#stage.model :is(#bug,#badge,#cap,#clock,#goal){display:none}
 #stage canvas{display:block;width:100%;height:100%}
 #stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.35))}
 .hud{position:absolute;z-index:2;color:#fff;font-family:Inter,sans-serif}
@@ -95,6 +96,14 @@ pre{overflow:auto;max-height:340px;font:13px/1.45 ui-monospace,Menlo,monospace;m
       <button type="button" data-cam="top" aria-pressed="false">Vue du dessus</button>
       <button type="button" data-cam="gk" aria-pressed="false">Vue du gardien</button>
       <button type="button" data-cam="field" aria-pressed="false">Terrain</button>
+      <button type="button" data-cam="model" aria-pressed="false">Modèles 3D</button>
+      <select id="framing" aria-label="Cadrage du modèle" hidden>
+        <option value="full">Silhouette</option><option value="head">Visage</option>
+      </select>
+      <select id="angle" aria-label="Angle du modèle" hidden>
+        <option value="0.35">Trois quarts</option><option value="0">Face</option>
+        <option value="1.57">Profil</option><option value="3.14159">Dos</option>
+      </select>
       <select id="subject" aria-label="Joueur suivi" hidden></select>
     </div>
     <div class="seg" role="group" aria-label="Affichage">
@@ -125,27 +134,7 @@ __REPLAY_JSON__
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
-const $ = id => document.getElementById(id);
-const stage = $('stage');
-const DEG = Math.PI / 180;
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-
-// The renderer outputs sRGB (what screens expect). three.js r128 does its
-// lighting maths in "linear" colour, so every CSS-style colour we type has to
-// be converted to linear first. C() does that.
-const C = hex => new THREE.Color(hex).convertSRGBToLinear();
-
-// A tiny seeded random generator: the crowd, the grass noise and the skin
-// tones come out the same every time the page loads.
-function rng(seed) {
-  return () => {
-    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
-    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-}
-
+/* include: primitives.js */
 // ============================================================
 // 2. RENDERER — created once. Tone mapping (ACES, like in films and games)
 //    and soft shadows are what make the scene look "lit" instead of flat.
@@ -172,15 +161,6 @@ stage.prepend(renderer.domElement);
 const ANISO = renderer.capabilities.getMaxAnisotropy();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.3, 1500);
 
-// Draw on a 2D canvas, then use it as a texture.
-function canvasTex(w, h, draw, srgb = true) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c);
-  if (srgb) t.encoding = THREE.sRGBEncoding;
-  t.anisotropy = ANISO;
-  return t;
-}
 function roundRect(g, x, y, w, h, r) {
   g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
   g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
@@ -193,11 +173,7 @@ const glowTex = canvasTex(128, 128, (g, w) => {
   r.addColorStop(1, 'rgba(255,250,230,0)');
   g.fillStyle = r; g.fillRect(0, 0, w, w);
 });
-const blobTex = canvasTex(64, 64, (g, w) => {
-  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  r.addColorStop(0, 'rgba(0,0,0,.5)'); r.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = r; g.fillRect(0, 0, w, w);
-});
+/* include: contact-shadow.js */
 // Dashes for runs and passing lanes: white half, transparent half, repeated.
 const dashTex = canvasTex(64, 8, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 36, 8); });
 dashTex.wrapS = THREE.RepeatWrapping;
@@ -240,7 +216,7 @@ let L = 105, W = 68;
 // three.js: Y is up. We centre the pitch on (0,0,0) and point the pitch y
 // axis towards -Z, so the near touchline (y = 0) faces the TV camera.
 const toWorld = (x, y, z = 0) => new THREE.Vector3(x - L / 2, z, W / 2 - y);
-const flat = m => { m.rotation.x = -Math.PI / 2; return m; };
+
 
 /* include: pitch.js */
 
@@ -281,6 +257,9 @@ function buildGoal(gx) {
 /* include: stadium.js */
 
 // ============================================================
+/* include: squads.js */
+/* include: portrait.js */
+/* include: hair.js */
 /* include: athlete.js */
 /* include: motion.js */
 
@@ -339,10 +318,13 @@ function load(data) {
   stadium.add(blades);
   scene.add(stadium);
 
-  // Goalkeepers: in each team, the player who starts closest to a goal line.
+  // A winger can start closer to the opposing goal than his own keeper.
+  // Infer from position only for recordings without an explicit keeper.
   const keepers = {};
   tracks.players.forEach((p, id) => {
-    const s = p.samples[0], d = Math.min(s.x, L - s.x);
+    const s = p.samples[0];
+    const declared = teams[p.team]?.players?.some?.(row=>row.id===id && row.keeper);
+    const d = declared ? -1 : Math.min(s.x, L - s.x);
     if (!keepers[p.team] || d < keepers[p.team].d) keepers[p.team] = { id, d, side: s.x < L / 2 ? 'left' : 'right' };
   });
 
@@ -366,13 +348,13 @@ function load(data) {
   tracks.players.forEach((p, id) => {
     const team = teams[p.team] || teams.home;
     const isKeeper = keepers[p.team]?.id === id;
-    const kit = {
-      shirt: isKeeper ? (team.keeper || (p.team === 'home' ? '#a3e635' : '#f97316')) : team.color,
-      shorts: team.shorts || '#15181e',
-      socks: isKeeper ? '#15181e' : team.color,
-    };
     const number = String(id).replace(/^\D+/, '') || String(id);
+    const info = team.players?.find?.(row=>row.id === id);
+    const profile = matchProfile(team.squad,number,info?.name);
+    const kit = playerKit(team,profile,isKeeper,p.team);
     const a = makePlayer(kit, rand, number, isKeeper);
+    a.label = info?.name ? number+' · '+info.name : String(id);
+    a.motion = info?.motion;
     a.tag = textSprite(number, team.color);
     a.tag.position.y = 2.42;
     a.root.add(a.tag);
@@ -437,11 +419,13 @@ function load(data) {
   const select = $('subject');
   select.replaceChildren();
   actors.forEach((a,id) => {
-    const option = new Option(String(id),String(id));
+    const option = new Option(a.label+(a.keeper?' · Gardien':''),String(id));
     option.selected = id===finisher;
     select.add(option);
   });
   select.disabled = !actors.size;
+  showNumbers = data.meta?.numbers !== false;
+  $('tNum').setAttribute('aria-pressed',String(showNumbers));
   timeEl.max = R.duration;
   seek(0);
 }
@@ -472,7 +456,15 @@ function updateScene(t) {
   const b = sampleAt(tracks.ball, t, ['x', 'y', 'z'], ['z'], sb);
   ballPos.copy(toWorld(b.x, b.y, Math.max(0, b.z) + BR));
 
-  actors.forEach(a => {
+  const studio = camMode === 'model';
+  R.ball.visible = R.ballShadow.visible = R.ctx.group.visible = !studio;
+  actors.forEach((a,id) => {
+    a.root.visible = !studio || id===$('subject').value;
+    if (studio) {
+      if (a.root.visible) studioPose(a,+$('angle').value);
+      a.tag.visible=false;
+      return;
+    }
     posePlayer(a,t,b);
     a.tag.visible = showNumbers && camMode !== 'gk' && camMode !== 'field';
 
@@ -486,7 +478,7 @@ function updateScene(t) {
   // Trail: where the ball was over the last ~0.45 s, shown when it moves fast.
   const back = sampleAt(R.tracks.ball, t - 0.1, ['x', 'y', 'z'], ['z'], {});
   const fast = Math.hypot(b.x - back.x, b.y - back.y, b.z - back.z) / 0.1 > 9;
-  const showTrail = showAnno && fast && t > .1 && camMode !== 'field' && camMode !== 'gk';
+  const showTrail = !studio && showAnno && fast && t > .1 && camMode !== 'field' && camMode !== 'gk';
   R.trail.forEach((s, i) => {
     s.visible = showTrail;
     if (!showTrail) return;
@@ -501,7 +493,7 @@ function updateScene(t) {
   let best = null, bd = 1.3;
   actors.forEach(a => { const d = Math.hypot(a.root.position.x - ballPos.x, a.root.position.z - ballPos.z); if (d < bd) { bd = d; best = a; } });
   const on = best && b.z < 1;
-  R.carrier.visible = showAnno && !!on && camMode !== 'field' && camMode !== 'gk';
+  R.carrier.visible = !studio && showAnno && !!on && camMode !== 'field' && camMode !== 'gk';
   if (on) { R.carrier.position.set(best.root.position.x, 0.03, best.root.position.z); R.carrier.material.opacity = 0.85; }
 
   // Annotations.
@@ -525,6 +517,7 @@ function updateScene(t) {
 //    looks at. The real camera glides towards the preset, so switching
 //    views is a smooth move instead of a jump.
 // ============================================================
+/* include: studio-pose.js */
 /* include: camera.js */
 
 // ============================================================
@@ -544,6 +537,7 @@ function seek(v) {
   firstFrame = true;
 }
 function setPlaying(on) {
+  if (on && camMode==='model') setCam('tv');
   if (on && t >= R.duration) seek(0);                  // replay from the start
   playing = on;
   dirty = true;
@@ -552,7 +546,12 @@ function setPlaying(on) {
 function setCam(mode) {
   camMode = mode;
   dirty = true;
-  $('subject').hidden = mode !== 'field';
+  if (mode==='model') setPlaying(false);
+  $('subject').hidden = mode !== 'field' && mode !== 'model';
+  $('framing').hidden = mode !== 'model';
+  $('angle').hidden = mode !== 'model';
+  stage.classList.toggle('model',mode==='model');
+  firstFrame = true;
   document.querySelectorAll('[data-cam]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cam === mode));
 }
 const toggle = (btn, fn) => btn.addEventListener('click', () => {
@@ -599,6 +598,8 @@ function resize() {
 new ResizeObserver(resize).observe(stage);
 
 let dirty = true;
+$('framing').addEventListener('change', () => { dirty = firstFrame = true; });
+$('angle').addEventListener('change', () => { dirty = firstFrame = true; });
 $('subject').addEventListener('change', () => { dirty = firstFrame = true; });
 // One frame: advance the replay clock by dt real seconds, then draw.
 // The live loop and the video export (engine/export_video.py) both use it.

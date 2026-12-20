@@ -2,6 +2,12 @@
 
 ## 2026-12-20
 
+- Added individual facial proportions and hairstyles for all 25 players, a face framing option in the editor and a lower triangle count at match distance.
+
+- Added 25 France and Spain profiles, procedural portraits, named shirts, articulated limbs, goalkeeper equipment and an interactive squad gallery.
+- Added three editable highlights with source offsets, freezes, slow motion, a goalkeeper dive and falls. Switching projects seeks the linked video.
+- Prefer explicitly assigned keepers when an attacker starts close to the opposite goal. Respect hidden numbers during video export.
+
 - Added local camera tracking from a calibrated frame, with coverage on the timeline, recovery after cuts, undo and JSON export.
 - Added a browser regression using generated match footage with known camera motion.
 

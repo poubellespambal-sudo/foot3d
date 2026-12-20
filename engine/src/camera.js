@@ -1,4 +1,12 @@
 const PRESETS = {
+  model: () => {
+    const scale=R.actors.get($('subject').value)?.root.scale.y || 1;
+    const close=$('framing').value==='head';
+    const target=(close?1.69:.98)*scale;
+    const distance=(close?.95:3.8)*scale*Math.max(1,(close?.72:.51)/camera.aspect);
+    return {pos:new THREE.Vector3(0,target+(close?.02:.1),distance),
+      look:new THREE.Vector3(0,target,0),fov:close?26:34};
+  },
   // Broadcast camera: high in the main stand at the halfway line, it pans to follow the ball.
   tv: () => ({ pos: new THREE.Vector3(R.ballPos.x * 0.4, 25, W / 2 + 27), look: new THREE.Vector3(R.ballPos.x * 0.98, 0, R.ballPos.z * 0.83 - 2), fov: camera.aspect < 1 ? 50 : 29 }),
   // Behind the ball, low, looking towards the goal being attacked.
@@ -51,11 +59,14 @@ function updateCamera(dt) {
   R.ball.position.y = R.ballPos.y+R.BR*(scale-1);
   R.blades.visible = camPos.y < 3.2;
   R.actors.forEach(a => {
+    const p=a.root.position;
+    const distance2=(p.x-camPos.x)**2+(p.y+1.7-camPos.y)**2+(p.z-camPos.z)**2;
+    a.setDetail(camMode==='model' || distance2<100);
     if (!a.tag.visible) return;
     sizeLabel(a.tag,.61);
     a.tag.center.y = camMode==='top' ? -.3 : .5;
   });
   const gk = R.actors.get(R.gkId);
-  if (gk) gk.root.visible = camMode !== 'gk';          // don't see the inside of his head
+  if (gk && camMode!=='model') gk.root.visible = camMode !== 'gk';          // don't see the inside of his head
   return camPos.distanceToSquared(p.pos)>.00001 || camLook.distanceToSquared(p.look)>.00001 || Math.abs(camFov-p.fov)>.002;
 }

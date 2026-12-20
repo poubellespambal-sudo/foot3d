@@ -8,9 +8,9 @@ HERE = Path(__file__).resolve().parent
 SAMPLE = HERE.parent / "data" / "example_counter_attack.json"
 
 
-def assemble(offline=None):
+def assemble(offline=None, template_name="template.html"):
     """The viewer page, with the __REPLAY_JSON__ placeholder still in it."""
-    template = (HERE / "template.html").read_text(encoding="utf-8")
+    template = (HERE / template_name).read_text(encoding="utf-8")
     page = re.sub(r"/\* include: ([\w-]+\.js) \*/",
                   lambda m: (HERE / "src" / m[1]).read_text(encoding="utf-8"), template)
     if offline:
@@ -35,6 +35,10 @@ if __name__ == "__main__":
     parser.add_argument("replay", type=Path, nargs="?", default=SAMPLE)
     parser.add_argument("-o", "--output", type=Path, default=HERE / "index.html")
     parser.add_argument("--offline", type=Path, help="Local three@0.128.0 package directory")
+    parser.add_argument("--studio", action="store_true", help="Build the interactive player gallery")
     args = parser.parse_args()
-    args.output.write_text(build(args.replay, args.offline), encoding="utf-8")
-    print(f"{args.output} built with {args.replay.name}")
+    if args.studio and args.output == HERE / "index.html":
+        args.output = HERE / "studio.html"
+    page = assemble(args.offline, "studio-template.html") if args.studio else build(args.replay, args.offline)
+    args.output.write_text(page, encoding="utf-8")
+    print(f"{args.output} built")

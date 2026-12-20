@@ -22,7 +22,28 @@ The engine replays recorded positions. Running, footwork and kicking motions are
 
 ## Build an action by hand: the editor
 
-Open `editor/index.html` in Chrome, Edge or Firefox. It starts on France – Spain (World Cup 2026 semi-final) with the 22 players on the pitch at the 58th minute, ready for Porro's 2-0. Shirt numbers and kit colours in that preset are guesses to check on the footage.
+Open `editor/index.html` in Chrome, Edge or Firefox. The original formation remains available. Under **Nouveau**, choose **19′** for Cucurella’s cross and the Digne–Yamal duel, **21′** for Oyarzabal’s penalty, or **57′** for Porro’s one-two with Olmo. The menu shows the running match clock. Press **Voir en 3D**, then **Lecture**. Open **Modèles 3D** to inspect an actor. JSON exports retain the editable keys.
+
+These are manually staged excerpts, with estimated positions, ball heights and movements outside the broadcast frame. The video offsets (74, 134, 381 seconds) refer to the supplied highlights only. Load the same file locally to compare. Neither the footage nor tracking data from a provider ships with the project. Verify distances against calibrated frames before quoting them.
+
+### Player studio
+
+Open `engine/studio.html` for the gallery. In the replay, select **Modèles 3D → Visage**, then pick a player and viewing angle. **Vue télé** returns to the match.
+
+After editing `engine/src/`, regenerate all three pages with `python engine/build.py`, `python engine/build.py --studio` and `python editor/build.py`. Commit the rebuilt pages with the sources.
+
+Build the standalone gallery and an editor that starts with the Porro action on first launch. A saved project takes priority.
+
+```sh
+python engine/build.py --studio --offline node_modules/three -o Foot3D-Effectifs.html
+python editor/build.py --offline node_modules/three --action porro -o Foot3D-Editeur.html
+node tests/studio.cjs Foot3D-Effectifs.html
+node tests/france-espagne.cjs Foot3D-Editeur.html
+```
+
+Open the gallery in Chrome or Edge. Select **France** or **Espagne**, pick a name and drag the model to rotate. **Maillot** and **Visage** change framing. **Course** runs the replay animation. The 25 stylised profiles cover the players in these excerpts across both halves.
+
+### Editing a clip
 
 1. **Load the clip** (or a screenshot) on the left. It stays on your computer. Go to the start of the action and press **Caler t = 0 ici**: the replay clock now follows the video.
 2. **Calibrate**: click a clear point in the video (a corner of the box, the penalty spot…), then the same point on the pitch, where it snaps to the markings. Four points that are not on one line are enough. The pitch lines are then drawn over the video: if they sit on the real lines, the calibration is right.
@@ -137,7 +158,8 @@ Each phase ends with a concrete result you can see.
 - [x] Load a frame from a clip next to a 2D pitch
 - [x] Click to place the 22 players and the ball at a few key moments (with a 4-point calibration to click players' feet on the video)
 - [x] Export to `replay.json`, with a 3D preview in the editor
-- [ ] Rebuild France – Spain's 2-0 (Porro, 58th minute)
+- [x] Rebuild Porro’s final combination with Olmo and the finish
+- [ ] Reconstruct and verify the preceding possession separately
 - [ ] Produce and publish the first 3 videos
 
 **Done when:** a real action goes from clip to published video in under 2 hours.
