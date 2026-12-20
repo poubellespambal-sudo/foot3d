@@ -45,3 +45,7 @@
 ## 2026-12-20 — Replay import and calibration
 
 The original import kept 16 of 46 ball positions on the counter-attack, moving the ball by up to 4.066 m. Retaining source positions and timestamps reduced the maximum error to zero. The viewer again detected H8 at 2.2 s, H11 at 5.8 s and H9 at 6.4 s. The JSON now includes calibration points, their video timestamps and the video offset. Matching landmarks interpolate between manual camera adjustments.
+
+## 2026-12-20 - Camera tracking in the editor
+
+The editor can now propagate a manual calibration through a moving shot. The browser analyses the local video and stores only landmark coordinates and timing. A second calibration can recover another shot after a cut. The synthetic browser test measures projected positions on the pitch while players move independently of the camera. Real match validation remains open.

@@ -35,9 +35,13 @@ main.novideo #videoCol{display:none}
 .col{min-height:0;display:flex;flex-direction:column;border-right:1px solid var(--line)}
 .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
 .bar .sep{width:1px;height:22px;background:var(--line);margin:0 2px}
+#trackingBar[hidden]{display:none}
+#trackingBar .note{flex:1;min-width:120px;margin:0}
+#trackCamera:not(:disabled){border-color:#269a91;color:#75ead9}
+#clearTrack{font-size:12px}
 .stagebox{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px;position:relative}
 #vidwrap{position:relative;max-width:100%;max-height:100%;background:#000}
-#vidwrap video,#vidwrap img{display:block;width:100%;height:100%}
+#vidwrap video:not([hidden]),#vidwrap img:not([hidden]){display:block;width:100%;height:100%}
 #vov{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 #vidempty{color:var(--mute);text-align:center;max-width:340px}
 #pitch{width:100%;height:100%;display:block;touch-action:none;user-select:none}
@@ -77,6 +81,8 @@ footer #clock{font-variant-numeric:tabular-nums;min-width:88px;font-weight:600}
 #tl{position:relative;flex:1;height:46px}
 #tl input{position:absolute;left:0;right:0;width:100%;top:15px;margin:0}
 #marks{position:absolute;inset:0;pointer-events:none}
+#coverage{position:absolute;left:8px;right:8px;bottom:0;height:3px;pointer-events:none;border-radius:4px;overflow:hidden}
+#coverage span{position:absolute;height:100%}
 .mk{position:absolute;transform:translateX(-50%);pointer-events:auto;cursor:pointer}
 .mk.moment{top:0;font-size:10px;color:var(--accent);white-space:nowrap}
 .mk.moment::after{content:"";position:absolute;left:50%;top:12px;width:1px;height:10px;background:var(--accent)}
@@ -134,6 +140,12 @@ textarea#jsonOut{width:100%;height:240px;font:12px ui-monospace,monospace}
       <label><input id="linesChk" type="checkbox" checked> Lignes</label>
       <button id="calibClear" title="Effacer tous les cadrages (Ctrl+Z pour annuler)">Effacer</button>
     </div>
+    <div class="bar" id="trackingBar" hidden>
+      <button id="trackCamera" disabled>Suivre la caméra</button>
+      <span class="note" id="trackStatus" role="status"></span>
+      <button id="trackGap" hidden title="Afficher la première zone sans calibration">Voir la coupure</button>
+      <button id="clearTrack" title="Conserver uniquement les cadrages manuels" hidden>Retirer le suivi</button>
+    </div>
     <div class="stagebox" id="vidbox">
       <div id="vidempty">Charge l'extrait du match (il reste sur ton ordinateur, rien n'est envoyé).<br><br>Puis cale le début, calibre avec 4 points du terrain, et pointe les pieds des joueurs.</div>
       <div id="vidwrap" hidden>
@@ -180,7 +192,7 @@ textarea#jsonOut{width:100%;height:240px;font:12px ui-monospace,monospace}
   <button id="fwdBtn" title="Avancer d'un pas (→)">pas ▶</button>
   <label>Pas <select id="stepSel"><option>0.1</option><option>0.2</option><option selected>0.5</option><option>1</option></select> s</label>
   <span id="clock">0,00 s</span>
-  <div id="tl"><input id="time" type="range" min="0" max="10" step="0.01" value="0" aria-label="Temps du replay"><div id="marks"></div></div>
+  <div id="tl"><input id="time" type="range" min="0" max="10" step="0.01" value="0" aria-label="Temps du replay"><div id="marks"></div><div id="coverage" title="Vert : caméra suivie. Orange : calage à vérifier."></div></div>
   <label>Durée <input id="durIn" type="number" min="1" step="0.5"> s</label>
 </footer>
 </div>
@@ -206,6 +218,7 @@ textarea#jsonOut{width:100%;height:240px;font:12px ui-monospace,monospace}
     <ol>
       <li><b>Charge l'extrait</b> à gauche, place la vidéo sur le début de l'action et clique <b>Caler t = 0 ici</b>. Le temps du replay suit alors la vidéo.</li>
       <li><b>Calibre</b> : clique un point bien visible dans la vidéo (coin de surface, point de penalty…), puis le même point sur le terrain à droite (il s'aimante aux repères). Il en faut 4, pas alignés. Les lignes du terrain se dessinent sur la vidéo : si elles tombent sur les vraies lignes, c'est bon.</li>
+      <li>Règle la durée puis clique sur <b>Suivre la caméra</b>. L'analyse se fait sur ton ordinateur, avant et après l'image calibrée. Vérifie les lignes bleues. Après une coupure, calibre le nouveau plan et relance le suivi. Le JSON conserve les cadrages calculés.</li>
       <li><b>Pointe</b> : sélectionne un joueur, clique ses pieds dans la vidéo. Le joueur suivant est sélectionné tout seul. Le ballon se pointe pareil.</li>
       <li>Pour un panoramique, <b>glisse les mêmes repères</b> sur une autre image. L'éditeur mémorise les deux cadrages et déplace progressivement les repères entre eux. Vérifie les lignes et ajuste les images intermédiaires si nécessaire. Effacer retire tous les cadrages.</li>
       <li><b>Avance d'un pas</b> (<kbd>→</kbd>, 0,5 s) et recommence. Les joueurs hors champ : place-les à la main en les glissant sur le terrain.</li>
@@ -483,6 +496,7 @@ const undoStack = [], redoStack = [];
 const STORE = 'foot3d-editor-v1';
 function snapshot() { undoStack.push(JSON.stringify(S)); if (undoStack.length > 200) undoStack.shift(); redoStack.length = 0; }
 function restore(json) {
+  cameraJob?.abort();
   S = JSON.parse(json);
   pending = vdrag = null;
   fixUidSeq();
@@ -717,12 +731,447 @@ let media = null;   // { kind: 'video' | 'image', w, h }
 let pending = null; // half-made calibration pair
 const FPS = 25;
 
+// Browser-only registration of video frames. All coordinates here are pixels
+// on a downscaled canvas. No player or replay coordinates enter the estimator.
+const CameraMotion = (() => {
+  const settings = { width: 640, step: 0.1, minStep: 0.025, radius: 5,
+    minMatches: 7, inlierPx: 2.3, reversePx: 1.6, maxResidual: 24 };
+
+  function pyramid(rgba, w, h) {
+    let data = new Float32Array(w*h);
+    for (let i=0; i<data.length; i++) {
+      const j = 4*i;
+      data[i] = (rgba[j]*3 + rgba[j+1]*6 + rgba[j+2]) / 10;
+    }
+    const levels = [{data,w,h}];
+    while (levels.length<4 && Math.min(w,h)>=64) {
+      const nw=w>>1, nh=h>>1, next=new Float32Array(nw*nh);
+      for (let y=0; y<nh; y++) for (let x=0; x<nw; x++) {
+        const k=2*(y*w+x);
+        next[y*nw+x]=(data[k]+data[k+1]+data[k+w]+data[k+w+1])*.25;
+      }
+      data=next; w=nw; h=nh;
+      levels.push({data,w,h});
+    }
+    return levels;
+  }
+
+  // Minimum eigenvalue of a local gradient matrix (Shi–Tomasi). Keep the
+  // strongest corner per cell so the crowd or one player cannot own the fit.
+  function corners({data,w,h}) {
+    const points=[];
+    const cell=Math.max(16,Math.floor(w/19));
+    for (let y0=10; y0<h-10; y0+=cell) for (let x0=10; x0<w-10; x0+=cell) {
+      let best=0, point=null;
+      for (let y=y0; y<Math.min(y0+cell,h-10); y+=2) {
+        for (let x=x0; x<Math.min(x0+cell,w-10); x+=2) {
+          if (y<h*.14 && (x<w*.35 || x>w*.8)) continue; // score bug and logos
+          let xx=0,xy=0,yy=0;
+          for (let j=-2; j<=2; j++) for (let i=-2; i<=2; i++) {
+            const k=(y+j)*w+x+i, gx=data[k+1]-data[k-1], gy=data[k+w]-data[k-w];
+            xx+=gx*gx; xy+=gx*gy; yy+=gy*gy;
+          }
+          const score=xx+yy-Math.sqrt((xx-yy)**2+4*xy*xy);
+          if (score>best) { best=score; point=[x,y]; }
+        }
+      }
+      if (best>650) points.push(point);
+    }
+    return points;
+  }
+
+  function pixel(data,w,x,y) {
+    const i=x|0, j=y|0, k=j*w+i, a=x-i, b=y-j;
+    return (1-b)*((1-a)*data[k]+a*data[k+1]) + b*((1-a)*data[k+w]+a*data[k+w+1]);
+  }
+
+  // Pyramidal Lucas–Kanade with a fixed reference patch. Reuse scratch space
+  // for every corner. The reverse pass rejects occlusions and ambiguous flow.
+  const r=settings.radius, size=(2*r+1)**2;
+  const patch=new Float32Array(size), gx=new Float32Array(size), gy=new Float32Array(size);
+  function follow(A,B,x,y,dx,dy) {
+    for (let level=A.length-1; level>=0; level--) {
+      const scale=1<<level, {w,h,data:a}=A[level], b=B[level].data;
+      const u=(x+.5)/scale-.5, v=(y+.5)/scale-.5;
+      if (u<r+1 || v<r+1 || u>=w-r-2 || v>=h-r-2) continue;
+      let xx=0,xy=0,yy=0,k=0;
+      for (let j=-r;j<=r;j++) for (let i=-r;i<=r;i++,k++) {
+        const px=u+i, py=v+j;
+        patch[k]=pixel(a,w,px,py);
+        gx[k]=(pixel(a,w,px+1,py)-pixel(a,w,px-1,py))*.5;
+        gy[k]=(pixel(a,w,px,py+1)-pixel(a,w,px,py-1))*.5;
+        xx+=gx[k]*gx[k]; xy+=gx[k]*gy[k]; yy+=gy[k]*gy[k];
+      }
+      const det=xx*yy-xy*xy;
+      if (det<10*(xx+yy)+1) {
+        if (!level) return null;
+        continue;
+      }
+      let px=u+dx/scale, py=v+dy/scale, error=0;
+      for (let it=0; it<10; it++) {
+        if (px<r || py<r || px>=w-r-1 || py>=h-r-1) return null;
+        let bx=0,by=0;
+        k=0; error=0;
+        for (let j=-r;j<=r;j++) for (let i=-r;i<=r;i++,k++) {
+          const d=patch[k]-pixel(b,w,px+i,py+j);
+          bx+=d*gx[k]; by+=d*gy[k]; error+=Math.abs(d);
+        }
+        const sx=(yy*bx-xy*by)/det, sy=(xx*by-xy*bx)/det;
+        px+=sx; py+=sy;
+        if (sx*sx+sy*sy<.0009) break;
+      }
+      if (!level && error/size>settings.maxResidual) return null;
+      dx=(px-u)*scale; dy=(py-v)*scale;
+    }
+    return [x+dx,y+dy];
+  }
+
+  // Models use centred coordinates, in units of one image width.
+  const identity=[1,0,0,0,1,0,0,0];
+  function project(m,x,y) {
+    const z=1+m[6]*x+m[7]*y;
+    return [(m[0]*x+m[1]*y+m[2])/z,(m[3]*x+m[4]*y+m[5])/z];
+  }
+  function transform(m,[x,y],w,h) {
+    const [u,v]=project(m,x/w-.5,(y-h/2)/w);
+    return [(u+.5)*w,v*w+h/2];
+  }
+  function fit(points,n) {
+    const M=Array.from({length:n},()=>Array(n).fill(0)), rhs=Array(n).fill(0);
+    function add(row,target) {
+      for (let i=0;i<n;i++) {
+        rhs[i]+=row[i]*target;
+        for (let j=0;j<n;j++) M[i][j]+=row[i]*row[j];
+      }
+    }
+    for (const [x,y,u,v] of points) {
+      if (n===4) {
+        add([x,-y,1,0],u); add([y,x,0,1],v);
+      } else {
+        add([x,y,1,0,0,0,-u*x,-u*y],u);
+        add([0,0,0,x,y,1,-v*x,-v*y],v);
+      }
+    }
+    const m=solve(M,rhs); // same pivoted solver as the pitch calibration
+    if (!m) return null;
+    return n===4 ? [m[0],-m[1],m[2],m[1],m[0],m[3],0,0] : m;
+  }
+
+  function residual(m,[x,y,u,v]) {
+    const [a,b]=project(m,x,y);
+    return (a-u)**2+(b-v)**2;
+  }
+  function estimate(points,w,h) {
+    const n=points.length;
+    if (n<settings.minMatches) return null;
+    const tolerance=(settings.inlierPx/w)**2;
+    let best=[], seed=349;
+    const pick=()=>{
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      return points[Math.floor(seed/4294967296*n)];
+    };
+    // Two-point RANSAC tolerates independently moving players. Deterministic
+    // sampling makes a repeated analysis of the same clip reproducible.
+    for (let i=0;i<180;i++) {
+      const [x,y,u,v]=pick(), [X,Y,U,V]=pick();
+      const a=X-x,b=Y-y,d=a*a+b*b;
+      if (d<.01) continue;
+      const c=((U-u)*a+(V-v)*b)/d, s=((V-v)*a-(U-u)*b)/d;
+      const m=[c,-s,u-c*x+s*y,s,c,v-s*x-c*y,0,0];
+      const inliers=points.filter(p=>residual(m,p)<tolerance);
+      if (inliers.length>best.length) best=inliers;
+    }
+    if (best.length<Math.max(settings.minMatches,.42*n)) return null;
+    let model=fit(best,4);
+    if (!model) return null;
+    best=points.filter(p=>residual(model,p)<tolerance);
+    const spread=k=>Math.max(...best.map(p=>p[k]))-Math.min(...best.map(p=>p[k]));
+    if (best.length<settings.minMatches || spread(0)<.24 || spread(1)<.15*h/w) return null;
+    model=fit(best,4);
+    if (!model) return null;
+    // Prefer a stable rotation/zoom/translation. Only introduce perspective
+    // if many well-spread matches actually support the additional parameters.
+    if (best.length>=24 && spread(0)>.55 && spread(1)>.38*h/w) {
+      const warp=fit(best,8);
+      const loss=m=>best.reduce((sum,p)=>sum+residual(m,p),0);
+      if (warp && Math.hypot(warp[6],warp[7])<.08 && loss(warp)<loss(model)*.6) model=warp;
+    }
+    const zoom=Math.sqrt(model[0]*model[4]-model[1]*model[3]);
+    if (!(zoom>.80 && zoom<1.24) || Math.abs(model[3])>.14 ||
+        Math.hypot(model[2],model[5])>.2) return null;
+    return model;
+  }
+
+  function register(A,B,prior=identity) {
+    const {w,h}=A[0], matches=[];
+    A.points ??= corners(A[0]);
+    for (const p of A.points) {
+      const [x,y]=p, [px,py]=transform(prior,p,w,h);
+      const q=follow(A,B,x,y,px-x,py-y);
+      if (!q || q[0]<8 || q[1]<8 || q[0]>=w-8 || q[1]>=h-8) continue;
+      const back=follow(B,A,...q,x-q[0],y-q[1]);
+      if (back && Math.hypot(back[0]-x,back[1]-y)<settings.reversePx)
+        matches.push([x/w-.5,(y-h/2)/w,q[0]/w-.5,(q[1]-h/2)/w]);
+    }
+    if (matches.length<A.points.length*.16) return null;
+    return estimate(matches,w,h);
+  }
+
+  return {settings,pyramid,register,transform};
+})();
+
+// One user action analyses the replay interval, keeping the visible player
+// and its playhead untouched. Results are published as one undoable edit.
+let cameraJob = null;
+const trackButton = $('trackCamera'), trackStatus = $('trackStatus');
+
+function trackedView(track, time) {
+  for (const {samples,pitch} of track.segments) {
+    if (time < samples[0].t-1e-5 || time > samples.at(-1).t+1e-5) continue;
+    const i = Math.min(lowerBound(samples,time), samples.length-1);
+    const a = samples[Math.max(0,i-1)], b = samples[i];
+    const u = a===b ? 0 : clamp((time-a.t)/(b.t-a.t),0,1);
+    return {
+      vt: time, tracked: true,
+      pairs: pitch.map((p,j) => ({
+        pitch:p, img:a.img[j].map((x,k) => x + (b.img[j][k]-x)*u)
+      }))
+    };
+  }
+  // Never extrapolate the last good camera across a cut.
+  return {vt:time, pairs:[], lost:true};
+}
+
+function waitForVideo(video, event, signal) {
+  return new Promise((resolve,reject) => {
+    function done(error) {
+      clearTimeout(timer);
+      video.removeEventListener(event,ok);
+      video.removeEventListener('error',failed);
+      signal.removeEventListener('abort',cancel);
+      if (error) reject(error); else resolve();
+    }
+    const ok = () => done();
+    const cancel = () => done(new DOMException('Annulé','AbortError'));
+    const failed = () => done(new Error('Lecture impossible. Vérifie le format et la durée de la vidéo.'));
+    const timer = setTimeout(failed,12000);
+    video.addEventListener(event,ok);
+    video.addEventListener('error',failed);
+    signal.addEventListener('abort',cancel);
+    if (signal.aborted) cancel();
+  });
+}
+
+function frameReader(video, signal) {
+  const {videoWidth:width, videoHeight:height} = video;
+  const scale = Math.min(1,CameraMotion.settings.width / Math.max(width,height));
+  const canvas = document.createElement('canvas');
+  const w = canvas.width = Math.round(width*scale), h = canvas.height = Math.round(height*scale);
+  const ctx = canvas.getContext('2d',{willReadFrequently:true});
+  return async time => {
+    signal.throwIfAborted();
+    if (Math.abs(video.currentTime-time)>1e-6 || video.seeking) {
+      const ready = waitForVideo(video,'seeked',signal);
+      video.currentTime = time;
+      await ready;
+    }
+    signal.throwIfAborted();
+    ctx.drawImage(video,0,0,w,h);
+    return CameraMotion.pyramid(ctx.getImageData(0,0,w,h).data,w,h);
+  };
+}
+
+async function analyseViews(read, anchors, start, end, w, h, progress) {
+  const {step,minStep} = CameraMotion.settings;
+  const segments = [];
+  let processed = 0;
+  async function trace(anchor, target) {
+    const direction = Math.sign(target-anchor.vt);
+    let time = anchor.vt, img = anchor.pairs.map(p=>p.img);
+    const samples = [{t:time,img}];
+    let reference = await read(time), referenceImg = img, referenceTime = time;
+    let prev = reference, prior;
+    while (Math.abs(target-time)>1e-5) {
+      let dt = Math.min(step,Math.abs(target-time)), next, model, at;
+      // Retry a fast motion at shorter intervals. Stop on sparse or
+      // inconsistent matches rather than inventing a camera displacement.
+      for (;;) {
+        at = time + direction*dt;
+        next = await read(at);
+        model = CameraMotion.register(prev,next,prior);
+        if (!model && prior) model = CameraMotion.register(prev,next);
+        if (model || dt<=minStep+1e-6) break;
+        dt /= 2;
+        prior = undefined;
+      }
+      if (!model) break;
+      prior = model;
+      // Re-register against an older image to bound drift from repeated
+      // subpixel updates. Fall back to the adjacent frame during fast pans.
+      const direct = reference!==prev && CameraMotion.register(reference,next,model);
+      const predicted = img.map(p=>CameraMotion.transform(model,p,w,h));
+      const aligned = direct && referenceImg.map(p=>CameraMotion.transform(direct,p,w,h));
+      // Repeated pitch markings can produce a plausible but displaced match.
+      const trusted = aligned && aligned.every(([x,y],i)=>
+        Math.hypot(x-predicted[i][0],y-predicted[i][1]) < Math.max(w,h)*.012);
+      img = trusted ? aligned : predicted;
+      if (img.some(p=>p.some(v=>!Number.isFinite(v)))) break;
+      if ((!trusted && reference!==prev) || Math.abs(at-referenceTime)>=.49) {
+        reference=next; referenceImg=img; referenceTime=at;
+      }
+      time=at; prev=next;
+      samples.push({t:time,img});
+      processed+=dt; progress(processed);
+    }
+    if (samples.length>1) segments.push({
+      pitch:anchor.pairs.map(p=>p.pitch),
+      samples:direction<0 ? samples.reverse() : samples
+    });
+    return time;
+  }
+  // Work backwards from the first manual calibration, then forwards.
+  // A later reference can recover a different shot after a failed match.
+  if (anchors[0].vt>start) await trace(anchors[0],start);
+  for (let i=0;i<anchors.length;i++) {
+    const a=anchors[i], b=anchors[i+1], target=b?.vt ?? end;
+    if (target<=a.vt) continue;
+    const reached=await trace(a,target);
+    if (b && reached<target-1e-5) await trace(b,reached);
+  }
+  segments.sort((a,b)=>a.samples[0].t-b.samples[0].t);
+  return {w,h,start,end,segments,partial:processed<end-start-1e-4};
+}
+
+function manualAnchors(start,end) {
+  return [S.calib,...(S.calib.views || [])]
+    .filter(c=>c.pairs.length>=4 && Number.isFinite(c.vt) && c.vt>=start-.005 && c.vt<=end+.005)
+    .map(c=>({pairs:c.pairs,vt:clamp(c.vt,start,end)}))
+    .sort((a,b)=>a.vt-b.vt);
+}
+
+// Show gaps in replay time, although video calibration lives in clip time.
+function renderCoverage() {
+  const bar=$('coverage'), track=S.cameraTrack, jump=$('trackGap');
+  bar.replaceChildren();
+  jump.hidden=true;
+  if (!track || media?.kind!=='video' || track.w!==media.w || track.h!==media.h) return;
+  const offset=S.video.offset, D=duration();
+  function stripe(from,to,valid) {
+    const a=clamp(from-offset,0,D), b=clamp(to-offset,0,D);
+    if (b-a<1e-4) return;
+    const color=valid?'var(--ok)':'var(--warn)';
+    bar.append(h('span',{style:'left:'+100*a/D+'%;width:'+100*(b-a)/D+'%;background:'+color}));
+    if (!valid && jump.hidden) {
+      jump.hidden=false;
+      jump.onclick=()=>{
+        pause();
+        const time=a+Math.min(.25,(b-a)/2);
+        setT(time,true);
+        vid.currentTime=time+offset;
+        if (vmode!=='calib') setVmode('calib');
+      };
+    }
+  }
+  let last=Math.max(0,offset);
+  for (const {samples} of track.segments) {
+    stripe(last,samples[0].t,false);
+    last=samples.at(-1).t;
+    stripe(samples[0].t,last,true);
+  }
+  stripe(last,Math.min(vid.duration,offset+D),false);
+}
+
+function updateTrackingUI() {
+  if (cameraJob) return;
+  const video = media?.kind==='video';
+  $('trackingBar').hidden = !video;
+  if (!video) return;
+  const track = S.cameraTrack;
+  trackButton.disabled = ![S.calib,...(S.calib.views || [])].some(c=>c.pairs.length>=4);
+  trackButton.textContent = track ? 'Relancer le suivi' : 'Suivre la caméra';
+  $('clearTrack').hidden = !track;
+  trackStatus.className = 'note';
+  if (!track) trackStatus.textContent = trackButton.disabled ? 'Calibre au moins 4 points.' : 'Analyse locale de toute l’action.';
+  else if (track.w!==media.w || track.h!==media.h) {
+    trackButton.disabled=true;
+    trackStatus.classList.add('warn');
+    trackStatus.textContent='Résolution différente. Recharge la vidéo d’origine ou efface les cadrages.';
+  }
+  else {
+    const view = currentCalibration();
+    trackStatus.classList.toggle('warn',!!view.lost);
+    const outside = startOutsideTrack(track);
+    trackStatus.textContent = outside ? 'Durée modifiée. Relance le suivi.'
+      : view.lost ? 'Suivi perdu. Calibre ce plan puis relance le suivi.'
+      : track.partial ? 'Suivi partiel · vérifie les zones orange.' : 'Suivi enregistré';
+  }
+}
+
+function startOutsideTrack(track) {
+  return Math.max(0,S.video.offset)<track.start-1e-5 ||
+    Math.min(vid.duration,S.video.offset+duration())>track.end+1e-5;
+}
+
+async function startTracking() {
+  if (cameraJob) { cameraJob.abort(); return; }
+  if (media?.kind!=='video') return;
+  pause();
+  const start = Math.max(0,S.video.offset);
+  const end = Math.min(vid.duration, S.video.offset+duration());
+  const anchors = manualAnchors(start,end);
+  if (!(end>start) || !anchors.length) return toast('Calibre une image dans la durée de l’action.');
+  for (const anchor of anchors) {
+    computeH(anchor);
+    if (!Hinv) {
+      drawVideoOverlay();
+      return toast('Calibration impossible. Choisis au moins quatre points bien répartis.');
+    }
+  }
+  drawVideoOverlay();
+  const job = cameraJob = new AbortController();
+  const video = document.createElement('video');
+  video.muted = true; video.preload = 'auto';
+  trackButton.textContent = 'Annuler le suivi';
+  $('clearTrack').hidden = true;
+  trackStatus.textContent = 'Préparation…';
+  try {
+    const ready = waitForVideo(video,'loadeddata',job.signal);
+    video.src = vid.currentSrc || vid.src;
+    await ready;
+    const track = await analyseViews(frameReader(video,job.signal), anchors, start,end,media.w,media.h,
+      done => { trackStatus.textContent = 'Analyse · '+Math.min(99,Math.round(done/(end-start)*100))+' %'; });
+    job.signal.throwIfAborted();
+    if (!track.segments.length) return toast('Trop peu de détails stables. Essaie une vue plus large.');
+    snapshot();
+    S.cameraTrack = track;
+    commit();
+    toast(track.partial ? 'Suivi partiel. Recalibre les plans manquants.' : 'Suivi terminé. Vérifie les lignes du terrain.');
+  } catch (error) {
+    toast(job.signal.aborted ? 'Suivi annulé.' : 'Suivi interrompu. '+error.message);
+  } finally {
+    video.removeAttribute('src'); video.load();
+    cameraJob=null;
+    updateTrackingUI();
+  }
+}
+
+trackButton.onclick = startTracking;
+$('clearTrack').onclick = () => { snapshot(); delete S.cameraTrack; commit(); };
+
+
 // Keep the most recently edited view in pairs/vt for compatibility with
 // single-view projects. Times are absolute video seconds, even after syncing.
 function currentCalibration() {
   const c = S.calib;
-  if (media?.kind !== 'video' || !c.views?.length) return c;
+  if (media?.kind !== 'video') return c;
   const time = vid.currentTime;
+  if (S.cameraTrack) {
+    const track = S.cameraTrack;
+    if (track.w!==media.w || track.h!==media.h) return {pairs:[],vt:time,lost:true};
+    const manual = [c,...(c.views || [])].find(v=>v.vt!=null && Math.abs(v.vt-time)<1e-5);
+    return manual || trackedView(track,time);
+  }
+  if (!c.views?.length) return c;
   let left, right;
   for (const view of [c, ...c.views]) {
     if (Math.abs(view.vt - time) < 1e-5) return view;
@@ -745,11 +1194,13 @@ function currentCalibration() {
 function editableCalibration() {
   const c = S.calib;
   const vt = media?.kind === 'video' ? vid.currentTime : null;
+  const { pairs } = currentCalibration();
+  cameraJob?.abort();
+  delete S.cameraTrack;
   if (vt === null || c.vt == null || Math.abs(c.vt - vt) < 1e-5) {
     c.vt = vt;
     return c;
   }
-  const { pairs } = currentCalibration();
   const views = (c.views || []).filter(v => Math.abs(v.vt - vt) >= 1e-5);
   if (c.pairs.length >= 4) views.push({ vt: c.vt, pairs: c.pairs });
   S.calib = { vt, pairs: structuredClone(pairs), views };
@@ -759,6 +1210,10 @@ function editableCalibration() {
 $('vidBtn').onclick = () => $('vidFile').click();
 $('vidFile').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
+  cameraJob?.abort();
+  pause();
+  if (vid.src) URL.revokeObjectURL(vid.src);
+  if (img.src) URL.revokeObjectURL(img.src);
   const url = URL.createObjectURL(f);
   if (f.type.startsWith('image/')) {
     vid.hidden = true; img.hidden = false; img.src = url;
@@ -775,7 +1230,7 @@ function setMedia(kind, w, h) {
   $('vidempty').hidden = true; vwrap.hidden = false;
   vov.setAttribute('viewBox', `0 0 ${w} ${h}`);
   fitVideo();
-  drawVideoOverlay(); updateVideoUI();
+  drawVideoOverlay(); updateVideoUI(); renderCoverage();
 }
 function fitVideo() {
   if (!media) return;
@@ -810,6 +1265,7 @@ $('vPrev').onclick = () => stepVideo(-1);
 $('vNext').onclick = () => stepVideo(1);
 $('syncBtn').onclick = () => {
   if (media?.kind !== 'video') return toast('Charge d\'abord une vidéo');
+  cameraJob?.abort();
   snapshot();
   S.video.offset = r2(vid.currentTime - t);
   commit(); toast(`Le replay à ${fmt(t)} = la vidéo à ${vid.currentTime.toFixed(2).replace('.', ',')} s`);
@@ -826,7 +1282,11 @@ function setVmode(m) {
 }
 $('calibBtn').onclick = () => setVmode('calib');
 $('pointBtn').onclick = () => setVmode('point');
-$('calibClear').onclick = () => { snapshot(); S.calib = { pairs: [] }; pending = null; commit(); };
+$('calibClear').onclick = () => {
+  cameraJob?.abort();
+  snapshot(); delete S.cameraTrack;
+  S.calib = { pairs: [] }; pending = null; commit();
+};
 $('linesChk').onchange = () => drawVideoOverlay();
 
 function vPoint(evt) {
@@ -844,10 +1304,9 @@ vov.addEventListener('pointerdown', e => {
     if (mk) {
       const i = +mk.dataset.pair;
       if (e.altKey || e.shiftKey) { snapshot(); editableCalibration().pairs.splice(i, 1); commit(); return; }
-      snapshot();
-      const { img } = editableCalibration().pairs[i];
+      const { img } = currentCalibration().pairs[i];
       // Grabbing the edge or number must not shift the underlying landmark.
-      vdrag = { i, dx: img[0] - p[0], dy: img[1] - p[1] };
+      vdrag = { i, dx: img[0] - p[0], dy: img[1] - p[1], x:e.clientX, y:e.clientY };
       vov.setPointerCapture(e.pointerId); return;
     }
     snapshot();
@@ -876,11 +1335,21 @@ vov.addEventListener('pointerdown', e => {
 });
 vov.addEventListener('pointermove', e => {
   if (!vdrag) return;
+  if (!vdrag.moved) {
+    if (Math.hypot(e.clientX-vdrag.x,e.clientY-vdrag.y)<1) return;
+    snapshot();
+    editableCalibration();
+    vdrag.moved = true;
+  }
   const [x,y] = vPoint(e);
   S.calib.pairs[vdrag.i].img = [x + vdrag.dx, y + vdrag.dy];
   drawVideoOverlay();
 });
-vov.addEventListener('pointerup', () => { if (vdrag) { vdrag = null; commit(); } });
+vov.addEventListener('lostpointercapture', () => {
+  const moved = vdrag?.moved;
+  vdrag = null;
+  if (moved) commit();
+});
 
 function calibPitchClick(p) {
   // Snap to the nearest landmark within 3 m.
@@ -1046,13 +1515,13 @@ const stepBy = n => {
   pause();
   const s = +$('stepSel').value;
   const nt = r2(n > 0 ? (Math.floor(t / s + 1e-6) + 1) * s : (Math.ceil(t / s - 1e-6) - 1) * s);
-  if (nt > duration()) { S.duration = nt; changed(); renderMarks(); }
+  if (nt > duration()) { S.duration = nt; changed(); renderMarks(); renderCoverage(); }
   setT(nt);
 };
 $('backBtn').onclick = () => stepBy(-1);
 $('fwdBtn').onclick = () => stepBy(1);
 $('stepSel').onchange = () => drawPitch();
-$('durIn').onchange = () => { snapshot(); S.duration = Math.max(1, +$('durIn').value || 10); commit(); };
+$('durIn').onchange = () => { cameraJob?.abort(); snapshot(); S.duration = Math.max(1, +$('durIn').value || 10); commit(); };
 
 function renderMarks() {
   const D = duration();
@@ -1377,6 +1846,7 @@ $('openFile').onchange = async e => {
   try {
     const data = JSON.parse(await f.text());
     const project = data.editor ? normalise(data.editor) : fromFrames(data);
+    cameraJob?.abort();
     pause();
     snapshot();
     pending = vdrag = null;
@@ -1456,6 +1926,7 @@ $('newSel').onchange = e => {
   const v = e.target.value; e.target.value = '';
   if (!v) return;
   if (!confirmLike('Remplacer le projet en cours ? (Ctrl+Z pour revenir)')) return;
+  cameraJob?.abort();
   snapshot(); uidSeq = 1;
   S = v === 'blank' ? blankProject() : fraEspProject();
   pending = vdrag = null;
@@ -1477,6 +1948,7 @@ $('toolZone').onclick = () => setTool('zone');
 for (const id of ['namesChk', 'trailsChk', 'ghostChk']) $(id).onchange = () => drawPitch();
 
 function updateHints() {
+  updateTrackingUI();
   const p = sel && sel !== 'ball' ? label(player(sel)) : sel === 'ball' ? 'le ballon' : null;
   let ph;
   if (vmode === 'calib') ph = pending?.img ? 'Clique maintenant <b>le même point sur le terrain</b> (il s\'aimante aux repères jaunes).' : 'Calibration : clique un repère du terrain, ou d\'abord un point de la vidéo.';
@@ -1497,6 +1969,7 @@ function updateHints() {
     vh = stale ? '<span class="warn">Calibration faite sur une autre image : si la caméra a bougé, les lignes bleues ne collent plus. Calibrer puis glisser les repères.</span>' : 'Calibré : les lignes bleues doivent coller aux lignes du terrain.';
   } else vh = 'Pas encore calibré : bouton Calibrer.';
   if (view.interpolated) vh = '<b>Cadrage interpolé</b> · ' + vh;
+  if (view.tracked) vh = '<b>Suivi automatique</b> · ' + vh;
   $('vhint').innerHTML = vh;
 }
 
@@ -1536,7 +2009,7 @@ function refreshAll() {
   $('title').value = S.title;
   t = clamp(t, 0, duration());
   timeEl.value = t; $('clock').textContent = fmt(t);
-  drawPitch(); drawVideoOverlay(); renderSel(); renderRoster(); renderMoments(); renderAnnos(); renderMarks(); updateVideoUI(); updateHints();
+  drawPitch(); drawVideoOverlay(); renderSel(); renderRoster(); renderMoments(); renderAnnos(); renderMarks(); renderCoverage(); updateVideoUI(); updateHints();
 }
 try { const saved = localStorage.getItem(STORE); if (saved) S = normalise(JSON.parse(saved)); } catch (e) { S = null; }
 if (!S) S = fraEspProject();

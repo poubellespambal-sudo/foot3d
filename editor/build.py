@@ -16,6 +16,10 @@ from build import assemble  # noqa: E402  (engine/build.py)
 
 def build(offline=None):
     template = (HERE / "template.html").read_text(encoding="utf-8")
+    for module in ("camera-motion.js", "camera-tracking.js"):
+        include = f"/* include: {module} */"
+        assert template.count(include) == 1
+        template = template.replace(include, (HERE / module).read_text(encoding="utf-8"))
     engine = assemble(offline)
     # "<" escaped so the viewer's own </script> tags can't end ours.
     js = json.dumps(engine, ensure_ascii=False).replace("<", r"\u003c")

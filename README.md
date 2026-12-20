@@ -26,22 +26,24 @@ Open `editor/index.html` in Chrome, Edge or Firefox. It starts on France – Spa
 
 1. **Load the clip** (or a screenshot) on the left. It stays on your computer. Go to the start of the action and press **Caler t = 0 ici**: the replay clock now follows the video.
 2. **Calibrate**: click a clear point in the video (a corner of the box, the penalty spot…), then the same point on the pitch, where it snaps to the markings. Four points that are not on one line are enough. The pitch lines are then drawn over the video: if they sit on the real lines, the calibration is right.
-3. **Point**: select a player, click his feet in the video. The next player is selected automatically. For a pan, pause at another frame and drag the same numbered markers to their new positions in calibration mode. The editor interpolates matching landmarks between these views. Check the projected lines and add intermediate adjustments if necessary.
-4. **Step** 0.5 s with the right arrow key and repeat. Players off camera: drag them on the pitch.
-5. **Ball**: drop it on a player and he carries it. Between two different players it flies in a straight line; the *vol lobé* field lifts it into a lofted pass.
-6. Draw arrows and zones, add highlights, lanes, captions, freezes and slow motion, then **Voir en 3D** and **Exporter replay.json**.
+3. **Follow the camera**. Set the replay duration and video offset, then click **Suivre la caméra**. The browser tracks the pitch in both directions from the calibrated frame. Check that the blue lines follow the pitch during pans and zooms. Green marks covered intervals. For orange intervals, use **Voir la coupure**, calibrate a clear frame in the missing shot and click **Relancer le suivi**. Fast cuts, blur or too few visible details can interrupt tracking or cause drift. Editing markers clears the automatic result. **Retirer le suivi** keeps your manual views and restores interpolation between matching landmarks.
+4. **Point**. Select a player and click his feet in the video. The next player is selected automatically.
+5. **Step** 0.5 s with the right arrow key and repeat. Players off camera: drag them on the pitch.
+6. **Ball**: drop it on a player and he carries it. Between two different players it flies in a straight line; the *vol lobé* field lifts it into a lofted pass.
+7. Draw arrows and zones, add highlights, lanes, captions, freezes and slow motion, then **Voir en 3D** and **Exporter replay.json**.
 
 You only place *keys*. Players follow cubic Hermite splines between keys. New projects export on a 0.1 s grid plus the exact key times. When importing a replay without editor data, the editor keeps the source timestamps and positions of both the players and the ball. A 0.5 s keyboard step only changes the playhead.
 
-The `editor` block includes the keys, video offset and calibration landmarks. Reopen the JSON and load the same source media at the same resolution to recover the overlay. Media stays local. Older JSON files that omitted the calibration still open, but missing points must be placed again.
+The `editor` block includes the keys, video offset, calibration landmarks and automatic camera samples. Reopen the JSON and load the same source media at the same resolution to recover the overlay. Media stays local. Older JSON files that omitted the calibration still open, but missing points must be placed again.
 
 Rebuild the page after changing `editor/template.html` or the engine: `python editor/build.py` (add `--offline node_modules/three` for a standalone file; test it with `node tests/editor.cjs <file>`).
 
-Run the round-trip regression with the Node and Playwright dependencies listed under Development. Use a disposable output directory for the exported sample.
+Rebuild after editing the camera scripts as well. Run the tests with Node and Playwright. The camera test generates a synthetic video and needs FFmpeg with libvpx on the PATH or its executable path in the `FFMPEG` environment variable. Use a disposable output directory for the exported sample.
 
 ```sh
 python editor/build.py --offline node_modules/three -o Foot3D-Editor.html
 node tests/editor.cjs Foot3D-Editor.html
+node tests/camera.cjs Foot3D-Editor.html
 node tests/roundtrip.cjs Foot3D-Editor.html roundtrip.json
 python engine/build.py roundtrip.json --offline node_modules/three -o roundtrip.html
 node tests/viewer.cjs roundtrip.html

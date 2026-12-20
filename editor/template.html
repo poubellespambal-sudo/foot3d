@@ -35,9 +35,13 @@ main.novideo #videoCol{display:none}
 .col{min-height:0;display:flex;flex-direction:column;border-right:1px solid var(--line)}
 .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
 .bar .sep{width:1px;height:22px;background:var(--line);margin:0 2px}
+#trackingBar[hidden]{display:none}
+#trackingBar .note{flex:1;min-width:120px;margin:0}
+#trackCamera:not(:disabled){border-color:#269a91;color:#75ead9}
+#clearTrack{font-size:12px}
 .stagebox{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px;position:relative}
 #vidwrap{position:relative;max-width:100%;max-height:100%;background:#000}
-#vidwrap video,#vidwrap img{display:block;width:100%;height:100%}
+#vidwrap video:not([hidden]),#vidwrap img:not([hidden]){display:block;width:100%;height:100%}
 #vov{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
 #vidempty{color:var(--mute);text-align:center;max-width:340px}
 #pitch{width:100%;height:100%;display:block;touch-action:none;user-select:none}
@@ -77,6 +81,8 @@ footer #clock{font-variant-numeric:tabular-nums;min-width:88px;font-weight:600}
 #tl{position:relative;flex:1;height:46px}
 #tl input{position:absolute;left:0;right:0;width:100%;top:15px;margin:0}
 #marks{position:absolute;inset:0;pointer-events:none}
+#coverage{position:absolute;left:8px;right:8px;bottom:0;height:3px;pointer-events:none;border-radius:4px;overflow:hidden}
+#coverage span{position:absolute;height:100%}
 .mk{position:absolute;transform:translateX(-50%);pointer-events:auto;cursor:pointer}
 .mk.moment{top:0;font-size:10px;color:var(--accent);white-space:nowrap}
 .mk.moment::after{content:"";position:absolute;left:50%;top:12px;width:1px;height:10px;background:var(--accent)}
@@ -134,6 +140,12 @@ textarea#jsonOut{width:100%;height:240px;font:12px ui-monospace,monospace}
       <label><input id="linesChk" type="checkbox" checked> Lignes</label>
       <button id="calibClear" title="Effacer tous les cadrages (Ctrl+Z pour annuler)">Effacer</button>
     </div>
+    <div class="bar" id="trackingBar" hidden>
+      <button id="trackCamera" disabled>Suivre la caméra</button>
+      <span class="note" id="trackStatus" role="status"></span>
+      <button id="trackGap" hidden title="Afficher la première zone sans calibration">Voir la coupure</button>
+      <button id="clearTrack" title="Conserver uniquement les cadrages manuels" hidden>Retirer le suivi</button>
+    </div>
     <div class="stagebox" id="vidbox">
       <div id="vidempty">Charge l'extrait du match (il reste sur ton ordinateur, rien n'est envoyé).<br><br>Puis cale le début, calibre avec 4 points du terrain, et pointe les pieds des joueurs.</div>
       <div id="vidwrap" hidden>
@@ -180,7 +192,7 @@ textarea#jsonOut{width:100%;height:240px;font:12px ui-monospace,monospace}
   <button id="fwdBtn" title="Avancer d'un pas (→)">pas ▶</button>
   <label>Pas <select id="stepSel"><option>0.1</option><option>0.2</option><option selected>0.5</option><option>1</option></select> s</label>
   <span id="clock">0,00 s</span>
-  <div id="tl"><input id="time" type="range" min="0" max="10" step="0.01" value="0" aria-label="Temps du replay"><div id="marks"></div></div>
+  <div id="tl"><input id="time" type="range" min="0" max="10" step="0.01" value="0" aria-label="Temps du replay"><div id="marks"></div><div id="coverage" title="Vert : caméra suivie. Orange : calage à vérifier."></div></div>
   <label>Durée <input id="durIn" type="number" min="1" step="0.5"> s</label>
 </footer>
 </div>
@@ -206,6 +218,7 @@ textarea#jsonOut{width:100%;height:240px;font:12px ui-monospace,monospace}
     <ol>
       <li><b>Charge l'extrait</b> à gauche, place la vidéo sur le début de l'action et clique <b>Caler t = 0 ici</b>. Le temps du replay suit alors la vidéo.</li>
       <li><b>Calibre</b> : clique un point bien visible dans la vidéo (coin de surface, point de penalty…), puis le même point sur le terrain à droite (il s'aimante aux repères). Il en faut 4, pas alignés. Les lignes du terrain se dessinent sur la vidéo : si elles tombent sur les vraies lignes, c'est bon.</li>
+      <li>Règle la durée puis clique sur <b>Suivre la caméra</b>. L'analyse se fait sur ton ordinateur, avant et après l'image calibrée. Vérifie les lignes bleues. Après une coupure, calibre le nouveau plan et relance le suivi. Le JSON conserve les cadrages calculés.</li>
       <li><b>Pointe</b> : sélectionne un joueur, clique ses pieds dans la vidéo. Le joueur suivant est sélectionné tout seul. Le ballon se pointe pareil.</li>
       <li>Pour un panoramique, <b>glisse les mêmes repères</b> sur une autre image. L'éditeur mémorise les deux cadrages et déplace progressivement les repères entre eux. Vérifie les lignes et ajuste les images intermédiaires si nécessaire. Effacer retire tous les cadrages.</li>
       <li><b>Avance d'un pas</b> (<kbd>→</kbd>, 0,5 s) et recommence. Les joueurs hors champ : place-les à la main en les glissant sur le terrain.</li>
@@ -483,6 +496,7 @@ const undoStack = [], redoStack = [];
 const STORE = 'foot3d-editor-v1';
 function snapshot() { undoStack.push(JSON.stringify(S)); if (undoStack.length > 200) undoStack.shift(); redoStack.length = 0; }
 function restore(json) {
+  cameraJob?.abort();
   S = JSON.parse(json);
   pending = vdrag = null;
   fixUidSeq();
@@ -717,12 +731,22 @@ let media = null;   // { kind: 'video' | 'image', w, h }
 let pending = null; // half-made calibration pair
 const FPS = 25;
 
+/* include: camera-motion.js */
+/* include: camera-tracking.js */
+
 // Keep the most recently edited view in pairs/vt for compatibility with
 // single-view projects. Times are absolute video seconds, even after syncing.
 function currentCalibration() {
   const c = S.calib;
-  if (media?.kind !== 'video' || !c.views?.length) return c;
+  if (media?.kind !== 'video') return c;
   const time = vid.currentTime;
+  if (S.cameraTrack) {
+    const track = S.cameraTrack;
+    if (track.w!==media.w || track.h!==media.h) return {pairs:[],vt:time,lost:true};
+    const manual = [c,...(c.views || [])].find(v=>v.vt!=null && Math.abs(v.vt-time)<1e-5);
+    return manual || trackedView(track,time);
+  }
+  if (!c.views?.length) return c;
   let left, right;
   for (const view of [c, ...c.views]) {
     if (Math.abs(view.vt - time) < 1e-5) return view;
@@ -745,11 +769,13 @@ function currentCalibration() {
 function editableCalibration() {
   const c = S.calib;
   const vt = media?.kind === 'video' ? vid.currentTime : null;
+  const { pairs } = currentCalibration();
+  cameraJob?.abort();
+  delete S.cameraTrack;
   if (vt === null || c.vt == null || Math.abs(c.vt - vt) < 1e-5) {
     c.vt = vt;
     return c;
   }
-  const { pairs } = currentCalibration();
   const views = (c.views || []).filter(v => Math.abs(v.vt - vt) >= 1e-5);
   if (c.pairs.length >= 4) views.push({ vt: c.vt, pairs: c.pairs });
   S.calib = { vt, pairs: structuredClone(pairs), views };
@@ -759,6 +785,10 @@ function editableCalibration() {
 $('vidBtn').onclick = () => $('vidFile').click();
 $('vidFile').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
+  cameraJob?.abort();
+  pause();
+  if (vid.src) URL.revokeObjectURL(vid.src);
+  if (img.src) URL.revokeObjectURL(img.src);
   const url = URL.createObjectURL(f);
   if (f.type.startsWith('image/')) {
     vid.hidden = true; img.hidden = false; img.src = url;
@@ -775,7 +805,7 @@ function setMedia(kind, w, h) {
   $('vidempty').hidden = true; vwrap.hidden = false;
   vov.setAttribute('viewBox', `0 0 ${w} ${h}`);
   fitVideo();
-  drawVideoOverlay(); updateVideoUI();
+  drawVideoOverlay(); updateVideoUI(); renderCoverage();
 }
 function fitVideo() {
   if (!media) return;
@@ -810,6 +840,7 @@ $('vPrev').onclick = () => stepVideo(-1);
 $('vNext').onclick = () => stepVideo(1);
 $('syncBtn').onclick = () => {
   if (media?.kind !== 'video') return toast('Charge d\'abord une vidéo');
+  cameraJob?.abort();
   snapshot();
   S.video.offset = r2(vid.currentTime - t);
   commit(); toast(`Le replay à ${fmt(t)} = la vidéo à ${vid.currentTime.toFixed(2).replace('.', ',')} s`);
@@ -826,7 +857,11 @@ function setVmode(m) {
 }
 $('calibBtn').onclick = () => setVmode('calib');
 $('pointBtn').onclick = () => setVmode('point');
-$('calibClear').onclick = () => { snapshot(); S.calib = { pairs: [] }; pending = null; commit(); };
+$('calibClear').onclick = () => {
+  cameraJob?.abort();
+  snapshot(); delete S.cameraTrack;
+  S.calib = { pairs: [] }; pending = null; commit();
+};
 $('linesChk').onchange = () => drawVideoOverlay();
 
 function vPoint(evt) {
@@ -844,10 +879,9 @@ vov.addEventListener('pointerdown', e => {
     if (mk) {
       const i = +mk.dataset.pair;
       if (e.altKey || e.shiftKey) { snapshot(); editableCalibration().pairs.splice(i, 1); commit(); return; }
-      snapshot();
-      const { img } = editableCalibration().pairs[i];
+      const { img } = currentCalibration().pairs[i];
       // Grabbing the edge or number must not shift the underlying landmark.
-      vdrag = { i, dx: img[0] - p[0], dy: img[1] - p[1] };
+      vdrag = { i, dx: img[0] - p[0], dy: img[1] - p[1], x:e.clientX, y:e.clientY };
       vov.setPointerCapture(e.pointerId); return;
     }
     snapshot();
@@ -876,11 +910,21 @@ vov.addEventListener('pointerdown', e => {
 });
 vov.addEventListener('pointermove', e => {
   if (!vdrag) return;
+  if (!vdrag.moved) {
+    if (Math.hypot(e.clientX-vdrag.x,e.clientY-vdrag.y)<1) return;
+    snapshot();
+    editableCalibration();
+    vdrag.moved = true;
+  }
   const [x,y] = vPoint(e);
   S.calib.pairs[vdrag.i].img = [x + vdrag.dx, y + vdrag.dy];
   drawVideoOverlay();
 });
-vov.addEventListener('pointerup', () => { if (vdrag) { vdrag = null; commit(); } });
+vov.addEventListener('lostpointercapture', () => {
+  const moved = vdrag?.moved;
+  vdrag = null;
+  if (moved) commit();
+});
 
 function calibPitchClick(p) {
   // Snap to the nearest landmark within 3 m.
@@ -1046,13 +1090,13 @@ const stepBy = n => {
   pause();
   const s = +$('stepSel').value;
   const nt = r2(n > 0 ? (Math.floor(t / s + 1e-6) + 1) * s : (Math.ceil(t / s - 1e-6) - 1) * s);
-  if (nt > duration()) { S.duration = nt; changed(); renderMarks(); }
+  if (nt > duration()) { S.duration = nt; changed(); renderMarks(); renderCoverage(); }
   setT(nt);
 };
 $('backBtn').onclick = () => stepBy(-1);
 $('fwdBtn').onclick = () => stepBy(1);
 $('stepSel').onchange = () => drawPitch();
-$('durIn').onchange = () => { snapshot(); S.duration = Math.max(1, +$('durIn').value || 10); commit(); };
+$('durIn').onchange = () => { cameraJob?.abort(); snapshot(); S.duration = Math.max(1, +$('durIn').value || 10); commit(); };
 
 function renderMarks() {
   const D = duration();
@@ -1377,6 +1421,7 @@ $('openFile').onchange = async e => {
   try {
     const data = JSON.parse(await f.text());
     const project = data.editor ? normalise(data.editor) : fromFrames(data);
+    cameraJob?.abort();
     pause();
     snapshot();
     pending = vdrag = null;
@@ -1456,6 +1501,7 @@ $('newSel').onchange = e => {
   const v = e.target.value; e.target.value = '';
   if (!v) return;
   if (!confirmLike('Remplacer le projet en cours ? (Ctrl+Z pour revenir)')) return;
+  cameraJob?.abort();
   snapshot(); uidSeq = 1;
   S = v === 'blank' ? blankProject() : fraEspProject();
   pending = vdrag = null;
@@ -1477,6 +1523,7 @@ $('toolZone').onclick = () => setTool('zone');
 for (const id of ['namesChk', 'trailsChk', 'ghostChk']) $(id).onchange = () => drawPitch();
 
 function updateHints() {
+  updateTrackingUI();
   const p = sel && sel !== 'ball' ? label(player(sel)) : sel === 'ball' ? 'le ballon' : null;
   let ph;
   if (vmode === 'calib') ph = pending?.img ? 'Clique maintenant <b>le même point sur le terrain</b> (il s\'aimante aux repères jaunes).' : 'Calibration : clique un repère du terrain, ou d\'abord un point de la vidéo.';
@@ -1497,6 +1544,7 @@ function updateHints() {
     vh = stale ? '<span class="warn">Calibration faite sur une autre image : si la caméra a bougé, les lignes bleues ne collent plus. Calibrer puis glisser les repères.</span>' : 'Calibré : les lignes bleues doivent coller aux lignes du terrain.';
   } else vh = 'Pas encore calibré : bouton Calibrer.';
   if (view.interpolated) vh = '<b>Cadrage interpolé</b> · ' + vh;
+  if (view.tracked) vh = '<b>Suivi automatique</b> · ' + vh;
   $('vhint').innerHTML = vh;
 }
 
@@ -1536,7 +1584,7 @@ function refreshAll() {
   $('title').value = S.title;
   t = clamp(t, 0, duration());
   timeEl.value = t; $('clock').textContent = fmt(t);
-  drawPitch(); drawVideoOverlay(); renderSel(); renderRoster(); renderMoments(); renderAnnos(); renderMarks(); updateVideoUI(); updateHints();
+  drawPitch(); drawVideoOverlay(); renderSel(); renderRoster(); renderMoments(); renderAnnos(); renderMarks(); renderCoverage(); updateVideoUI(); updateHints();
 }
 try { const saved = localStorage.getItem(STORE); if (saved) S = normalise(JSON.parse(saved)); } catch (e) { S = null; }
 if (!S) S = fraEspProject();

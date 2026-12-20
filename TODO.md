@@ -7,4 +7,5 @@
 - [ ] Measure frame times on PC and mobile, then tune grass density and shadow resolution.
 - [ ] Test several replays and check what the field camera hides.
 - [x] Preserve recorded ball samples, player positions and camera calibration on JSON round trips.
-- [ ] Check calibration interpolation on real broadcast zooms and cuts. Automatic camera tracking remains a separate step.
+- [x] Track camera motion locally, highlight missing intervals and store tracked views in the project.
+- [ ] Measure drift on real broadcast footage with fast pans, zooms, close-ups and hard cuts. Check accuracy against manually placed pitch landmarks.
