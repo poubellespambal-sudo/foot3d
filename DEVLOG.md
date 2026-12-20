@@ -41,3 +41,7 @@
 - "Voir en 3D" previews the action in the real engine. Starts on France – Spain at 58' (players and kit colours to check).
 - Engine: `meta.score` sets the score before the action (France 0 – 1 Spain before the 2-0).
 - Next: rebuild the 2-0 from the footage, then record the first voice-over.
+
+## 2026-12-20 — Replay import and calibration
+
+The original import kept 16 of 46 ball positions on the counter-attack, moving the ball by up to 4.066 m. Retaining source positions and timestamps reduced the maximum error to zero. The viewer again detected H8 at 2.2 s, H11 at 5.8 s and H9 at 6.4 s. The JSON now includes calibration points, their video timestamps and the video offset. Matching landmarks interpolate between manual camera adjustments.

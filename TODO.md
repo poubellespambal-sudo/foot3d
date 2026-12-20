@@ -6,3 +6,5 @@
 - [ ] Better faces, hair and body variety. The crowd is a static procedural texture.
 - [ ] Measure frame times on PC and mobile, then tune grass density and shadow resolution.
 - [ ] Test several replays and check what the field camera hides.
+- [x] Preserve recorded ball samples, player positions and camera calibration on JSON round trips.
+- [ ] Check calibration interpolation on real broadcast zooms and cuts. Automatic camera tracking remains a separate step.

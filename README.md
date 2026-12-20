@@ -26,14 +26,26 @@ Open `editor/index.html` in Chrome, Edge or Firefox. It starts on France – Spa
 
 1. **Load the clip** (or a screenshot) on the left. It stays on your computer. Go to the start of the action and press **Caler t = 0 ici**: the replay clock now follows the video.
 2. **Calibrate**: click a clear point in the video (a corner of the box, the penalty spot…), then the same point on the pitch, where it snaps to the markings. Four points that are not on one line are enough. The pitch lines are then drawn over the video: if they sit on the real lines, the calibration is right.
-3. **Point**: select a player, click his feet in the video. The next player is selected automatically. When the camera moves, drag the numbered calibration markers back onto their points.
+3. **Point**: select a player, click his feet in the video. The next player is selected automatically. For a pan, pause at another frame and drag the same numbered markers to their new positions in calibration mode. The editor interpolates matching landmarks between these views. Check the projected lines and add intermediate adjustments if necessary.
 4. **Step** 0.5 s with the right arrow key and repeat. Players off camera: drag them on the pitch.
 5. **Ball**: drop it on a player and he carries it. Between two different players it flies in a straight line; the *vol lobé* field lifts it into a lofted pass.
 6. Draw arrows and zones, add highlights, lanes, captions, freezes and slow motion, then **Voir en 3D** and **Exporter replay.json**.
 
-You only place *keys*. Between keys, players follow a cubic Hermite spline whose tangents are speeds in m/s, so uneven gaps between keys don't make anyone speed up. The export samples everything every 0.1 s for the engine, and also keeps the keys in an `editor` block so the file reopens exactly as it was. The editor also opens any replay.json, keeping one key every 0.5 s.
+You only place *keys*. Players follow cubic Hermite splines between keys. New projects export on a 0.1 s grid plus the exact key times. When importing a replay without editor data, the editor keeps the source timestamps and positions of both the players and the ball. A 0.5 s keyboard step only changes the playhead.
+
+The `editor` block includes the keys, video offset and calibration landmarks. Reopen the JSON and load the same source media at the same resolution to recover the overlay. Media stays local. Older JSON files that omitted the calibration still open, but missing points must be placed again.
 
 Rebuild the page after changing `editor/template.html` or the engine: `python editor/build.py` (add `--offline node_modules/three` for a standalone file; test it with `node tests/editor.cjs <file>`).
+
+Run the round-trip regression with the Node and Playwright dependencies listed under Development. Use a disposable output directory for the exported sample.
+
+```sh
+python editor/build.py --offline node_modules/three -o Foot3D-Editor.html
+node tests/editor.cjs Foot3D-Editor.html
+node tests/roundtrip.cjs Foot3D-Editor.html roundtrip.json
+python engine/build.py roundtrip.json --offline node_modules/three -o roundtrip.html
+node tests/viewer.cjs roundtrip.html
+```
 
 ### Export a video
 

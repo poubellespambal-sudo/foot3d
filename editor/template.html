@@ -132,7 +132,7 @@ textarea#jsonOut{width:100%;height:240px;font:12px ui-monospace,monospace}
       <button id="calibBtn">Calibrer</button>
       <button id="pointBtn" title="Cliquer les pieds d'un joueur dans la vidéo pour le placer">Pointer</button>
       <label><input id="linesChk" type="checkbox" checked> Lignes</label>
-      <button id="calibClear">Effacer</button>
+      <button id="calibClear" title="Effacer tous les cadrages (Ctrl+Z pour annuler)">Effacer</button>
     </div>
     <div class="stagebox" id="vidbox">
       <div id="vidempty">Charge l'extrait du match (il reste sur ton ordinateur, rien n'est envoyé).<br><br>Puis cale le début, calibre avec 4 points du terrain, et pointe les pieds des joueurs.</div>
@@ -207,7 +207,7 @@ textarea#jsonOut{width:100%;height:240px;font:12px ui-monospace,monospace}
       <li><b>Charge l'extrait</b> à gauche, place la vidéo sur le début de l'action et clique <b>Caler t = 0 ici</b>. Le temps du replay suit alors la vidéo.</li>
       <li><b>Calibre</b> : clique un point bien visible dans la vidéo (coin de surface, point de penalty…), puis le même point sur le terrain à droite (il s'aimante aux repères). Il en faut 4, pas alignés. Les lignes du terrain se dessinent sur la vidéo : si elles tombent sur les vraies lignes, c'est bon.</li>
       <li><b>Pointe</b> : sélectionne un joueur, clique ses pieds dans la vidéo. Le joueur suivant est sélectionné tout seul. Le ballon se pointe pareil.</li>
-      <li>Quand la caméra bouge, ré-ajuste la calibration : <b>glisse</b> les repères numérotés dans la vidéo sur les mêmes points du terrain.</li>
+      <li>Pour un panoramique, <b>glisse les mêmes repères</b> sur une autre image. L'éditeur mémorise les deux cadrages et déplace progressivement les repères entre eux. Vérifie les lignes et ajuste les images intermédiaires si nécessaire. Effacer retire tous les cadrages.</li>
       <li><b>Avance d'un pas</b> (<kbd>→</kbd>, 0,5 s) et recommence. Les joueurs hors champ : place-les à la main en les glissant sur le terrain.</li>
       <li><b>Ballon</b> : lâche-le sur un joueur pour qu'il le porte (il suit ses pieds). Entre deux joueurs différents, il vole en ligne droite ; la <i>hauteur du vol</i> fait une passe lobée.</li>
       <li>Ajoute les annotations, puis <b>Voir en 3D</b> et <b>Exporter replay.json</b>.</li>
@@ -215,7 +215,7 @@ textarea#jsonOut{width:100%;height:240px;font:12px ui-monospace,monospace}
     <h3>Raccourcis</h3>
     <p><kbd>Espace</kbd> lecture · <kbd>←</kbd> <kbd>→</kbd> un pas · <kbd>Maj</kbd>+<kbd>←</kbd>/<kbd>→</kbd> 0,04 s · <kbd>,</kbd> <kbd>.</kbd> une image vidéo · <kbd>B</kbd> donner le ballon au joueur sélectionné · <kbd>Suppr</kbd> effacer sa clé à cet instant · <kbd>Tab</kbd> joueur suivant · <kbd>Ctrl</kbd>+<kbd>Z</kbd> annuler · <kbd>M</kbd> <kbd>F</kbd> <kbd>Z</kbd> outils · <kbd>Alt</kbd> en lâchant le ballon : il reste libre.</p>
     <h3>Comment ça marche</h3>
-    <p class="note">Tu ne places que des <b>clés</b> (une position à un instant). Entre deux clés, l'éditeur calcule une courbe lisse (spline d'Hermite, comme Catmull-Rom mais qui tient compte du temps entre les clés). À l'export, il échantillonne tout toutes les 0,1 s : le moteur 3D reçoit des trajectoires régulières, et le fichier garde aussi tes clés pour pouvoir le rouvrir ici.</p>
+    <p class="note">Entre deux <b>clés</b>, l'éditeur calcule une courbe lisse pour chaque joueur. Les nouvelles actions sont échantillonnées toutes les 0,1 s avec les instants exacts des clés. Les replays importés conservent leurs instants d'origine. Le JSON sauvegarde aussi les repères de calibration. Recharge la même vidéo après réouverture.</p>
   </div>
 </div></div>
 <div id="toast"></div>
@@ -382,12 +382,23 @@ const ordered = () => [...teamPlayers('home'), ...teamPlayers('away')];
 //    (like Catmull-Rom, but measured in m/s, so uneven gaps between
 //    keys do not make players speed up or slow down suddenly).
 // ============================================================
+// Index of the first key at or after t. Imported clips can have hundreds
+// of samples per track, so avoid a full scan for every exported frame.
+function lowerBound(K, t) {
+  let lo = 0, hi = K.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (K[mid].t < t) lo = mid + 1; else hi = mid;
+  }
+  return lo;
+}
+
 function hermite(K, t) {
   const n = K.length;
   if (!n) return null;
   if (n === 1 || t <= K[0].t) return { x: K[0].x, y: K[0].y };
   if (t >= K[n - 1].t) return { x: K[n - 1].x, y: K[n - 1].y };
-  let i = 0; while (K[i + 1].t < t) i++;
+  const i = lowerBound(K, t) - 1;
   const a = K[i], b = K[i + 1], dt = b.t - a.t;
   const vel = j => {                      // tangent (m/s) at key j
     const p = K[Math.max(0, j - 1)], q = K[Math.min(n - 1, j + 1)];
@@ -432,8 +443,9 @@ function ballAt(t) {
   if (t <= B[0].t) return own(B[0]) ? { ...feet(B[0].owner, t), owner: B[0].owner } : { ...ballKeyPos(B[0]), owner: null };
   const last = B[B.length - 1];
   if (t >= last.t) return own(last) ? { ...feet(last.owner, t), owner: last.owner } : { ...ballKeyPos(last), owner: null };
-  let i = 0; while (B[i + 1].t < t) i++;
+  const i = lowerBound(B, t) - 1;
   const a = B[i], b = B[i + 1];
+  if (b.t === t) return { ...ballKeyPos(b), owner: own(b) };
   if (own(a) && a.owner === b.owner) return { ...feet(a.owner, t), owner: a.owner };
   const p = ballKeyPos(a), q = ballKeyPos(b), u = (t - a.t) / (b.t - a.t);
   return {
@@ -444,11 +456,16 @@ function ballAt(t) {
 }
 
 const EPS = 0.02;
-const keyAt = (K, t) => K.find(k => Math.abs(k.t - t) < EPS);
+function keyAt(K, t) {
+  const i = lowerBound(K, t);
+  const before = K[i - 1], after = K[i];
+  const nearest = before && (!after || t - before.t < after.t - t) ? before : after;
+  return nearest && Math.abs(nearest.t - t) < EPS ? nearest : undefined;
+}
 function upsertKey(K, t, data) {
   let k = keyAt(K, t);
   if (k) Object.assign(k, data);
-  else { k = { t: r2(t), ...data }; K.push(k); K.sort((a, b) => a.t - b.t); }
+  else { k = { t, ...data }; K.splice(lowerBound(K, t), 0, k); }
   return k;
 }
 function duration() {
@@ -456,7 +473,7 @@ function duration() {
   for (const uid in S.keys) for (const k of S.keys[uid]) d = Math.max(d, k.t);
   for (const k of S.ball) d = Math.max(d, k.t);
   for (const m of S.moments) if (m.t != null) d = Math.max(d, m.t);
-  return Math.max(1, d);
+  return S.sourceTimes ? Math.max(d, S.sourceTimes.at(-1)) : Math.max(1, d);
 }
 
 // ============================================================
@@ -465,14 +482,27 @@ function duration() {
 const undoStack = [], redoStack = [];
 const STORE = 'foot3d-editor-v1';
 function snapshot() { undoStack.push(JSON.stringify(S)); if (undoStack.length > 200) undoStack.shift(); redoStack.length = 0; }
-function restore(json) { S = JSON.parse(json); fixUidSeq(); if (sel && sel !== 'ball' && !player(sel)) sel = null; refreshAll(); }
+function restore(json) {
+  S = JSON.parse(json);
+  pending = vdrag = null;
+  fixUidSeq();
+  if (sel && sel !== 'ball' && !player(sel)) sel = null;
+  commit();
+}
 function undo() { if (!undoStack.length) return; redoStack.push(JSON.stringify(S)); restore(undoStack.pop()); toast('Annulé'); }
 function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify(S)); restore(redoStack.pop()); }
 let saveTimer = 0;
+function saveProject() {
+  clearTimeout(saveTimer);
+  saveTimer = 0;
+  try { localStorage.setItem(STORE, JSON.stringify(S)); }
+  catch { toast('Sauvegarde locale impossible. Exporte le replay JSON pour conserver tes modifications.'); }
+}
 function changed() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* storage may be off */ } }, 300);
+  saveTimer = setTimeout(saveProject, 300);
 }
+window.addEventListener('pagehide', () => { if (saveTimer) saveProject(); });
 function fixUidSeq() {
   uidSeq = 1 + S.players.reduce((m, p) => Math.max(m, +p.uid.slice(1) || 0), 0);
 }
@@ -546,7 +576,7 @@ function drawPitch() {
   // Calibration landmarks, while calibrating.
   if (vmode === 'calib') {
     for (const [x, y] of LANDMARKS) el('circle', { cx: x, cy: Y(y), r: .55, fill: 'none', stroke: 'var(--accent)', 'stroke-width': .15, opacity: .8 }, gCalib);
-    S.calib.pairs.forEach((pr, i) => {
+    currentCalibration().pairs.forEach((pr, i) => {
       if (!pr.pitch) return;
       el('circle', { cx: pr.pitch[0], cy: Y(pr.pitch[1]), r: .9, fill: 'var(--accent)' }, gCalib);
       const tx = el('text', { x: pr.pitch[0], y: Y(pr.pitch[1]) + .45, 'font-size': 1.3, 'text-anchor': 'middle', fill: '#111', 'font-weight': 700 }, gCalib);
@@ -687,6 +717,45 @@ let media = null;   // { kind: 'video' | 'image', w, h }
 let pending = null; // half-made calibration pair
 const FPS = 25;
 
+// Keep the most recently edited view in pairs/vt for compatibility with
+// single-view projects. Times are absolute video seconds, even after syncing.
+function currentCalibration() {
+  const c = S.calib;
+  if (media?.kind !== 'video' || !c.views?.length) return c;
+  const time = vid.currentTime;
+  let left, right;
+  for (const view of [c, ...c.views]) {
+    if (Math.abs(view.vt - time) < 1e-5) return view;
+    if (view.vt < time && (!left || view.vt > left.vt)) left = view;
+    if (view.vt > time && (!right || view.vt < right.vt)) right = view;
+  }
+  if (!left || !right) return left || right || c;
+  const u = (time - left.vt) / (right.vt - left.vt);
+  // Only interpolate corresponding landmarks. Different point sets can
+  // describe unrelated shots, so use the closest view in that case.
+  const match = left.pairs.length === right.pairs.length && left.pairs.every((p,i) =>
+    p.pitch[0] === right.pairs[i].pitch[0] && p.pitch[1] === right.pairs[i].pitch[1]);
+  if (!match) return u < .5 ? left : right;
+  const pairs = left.pairs.map(({img,pitch},i) => ({
+    pitch, img: img.map((v,j) => v + u * (right.pairs[i].img[j] - v))
+  }));
+  return { pairs, vt: time, interpolated: true };
+}
+
+function editableCalibration() {
+  const c = S.calib;
+  const vt = media?.kind === 'video' ? vid.currentTime : null;
+  if (vt === null || c.vt == null || Math.abs(c.vt - vt) < 1e-5) {
+    c.vt = vt;
+    return c;
+  }
+  const { pairs } = currentCalibration();
+  const views = (c.views || []).filter(v => Math.abs(v.vt - vt) >= 1e-5);
+  if (c.pairs.length >= 4) views.push({ vt: c.vt, pairs: c.pairs });
+  S.calib = { vt, pairs: structuredClone(pairs), views };
+  return S.calib;
+}
+
 $('vidBtn').onclick = () => $('vidFile').click();
 $('vidFile').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
@@ -701,6 +770,7 @@ $('vidFile').onchange = e => {
   e.target.value = '';
 };
 function setMedia(kind, w, h) {
+  pending = vdrag = null;
   media = { kind, w, h };
   $('vidempty').hidden = true; vwrap.hidden = false;
   vov.setAttribute('viewBox', `0 0 ${w} ${h}`);
@@ -770,14 +840,18 @@ vov.addEventListener('pointerdown', e => {
   const p = vPoint(e);
   const mk = e.target.closest('[data-pair]');
   if (vmode === 'calib') {
+    pause();
     if (mk) {
       const i = +mk.dataset.pair;
-      if (e.altKey || e.shiftKey) { snapshot(); S.calib.pairs.splice(i, 1); commit(); return; }
+      if (e.altKey || e.shiftKey) { snapshot(); editableCalibration().pairs.splice(i, 1); commit(); return; }
       snapshot();
-      vdrag = { i }; vov.setPointerCapture(e.pointerId); return;
+      const { img } = editableCalibration().pairs[i];
+      // Grabbing the edge or number must not shift the underlying landmark.
+      vdrag = { i, dx: img[0] - p[0], dy: img[1] - p[1] };
+      vov.setPointerCapture(e.pointerId); return;
     }
     snapshot();
-    if (pending && pending.pitch && !pending.img) { pending.img = p; S.calib.pairs.push(pending); pending = null; }
+    if (pending && pending.pitch && !pending.img) { pending.img = p; editableCalibration().pairs.push(pending); pending = null; }
     else pending = { img: p, pitch: null };
     commit(); return;
   }
@@ -802,10 +876,11 @@ vov.addEventListener('pointerdown', e => {
 });
 vov.addEventListener('pointermove', e => {
   if (!vdrag) return;
-  S.calib.pairs[vdrag.i].img = vPoint(e);
-  computeH(); drawVideoOverlay();
+  const [x,y] = vPoint(e);
+  S.calib.pairs[vdrag.i].img = [x + vdrag.dx, y + vdrag.dy];
+  drawVideoOverlay();
 });
-vov.addEventListener('pointerup', () => { if (vdrag) { vdrag = null; S.calib.vt = media?.kind === 'video' ? vid.currentTime : null; commit(); } });
+vov.addEventListener('pointerup', () => { if (vdrag) { vdrag = null; commit(); } });
 
 function calibPitchClick(p) {
   // Snap to the nearest landmark within 3 m.
@@ -813,9 +888,8 @@ function calibPitchClick(p) {
   for (const q of LANDMARKS) { const d = Math.hypot(q[0] - p.x, q[1] - p.y); if (d < bd) { bd = d; best = q; } }
   const pt = best ? [...best] : [r2(p.x), r2(p.y)];
   snapshot();
-  if (pending && pending.img && !pending.pitch) { pending.pitch = pt; S.calib.pairs.push(pending); pending = null; }
+  if (pending && pending.img && !pending.pitch) { pending.pitch = pt; editableCalibration().pairs.push(pending); pending = null; }
   else pending = { img: null, pitch: pt };
-  S.calib.vt = media?.kind === 'video' ? vid.currentTime : null;
   commit();
 }
 
@@ -836,9 +910,9 @@ function solve(A, b) {               // Gaussian elimination with partial pivoti
   }
   return M.map((r, i) => r[n] / r[i]);
 }
-function computeH() {
+function computeH(view = currentCalibration()) {
   H = Hinv = Herr = null;
-  const pairs = S.calib.pairs.filter(p => p.img && p.pitch);
+  const pairs = view.pairs.filter(p => p.img && p.pitch);
   if (pairs.length < 4 || !media) return;
   // Normalise image coordinates to about [0, 1] for numerical stability.
   const s = 1 / Math.max(media.w, media.h);
@@ -883,10 +957,11 @@ function toImage([x, y]) {
 function drawVideoOverlay() {
   vov.replaceChildren();
   if (!media) return;
-  computeH();
+  const view = currentCalibration();
+  computeH(view);
   const k = Math.max(media.w, media.h) / 1000;   // stroke sizes scale with the image
   if (Hinv) {
-    const c = S.calib.pairs.find(p => p.img && p.pitch);
+    const c = view.pairs.find(p => p.img && p.pitch);
     const q = c && applyH(Hinv, c.pitch); wSign = q ? Math.sign(q[2]) : 1;
   }
   // Projected pitch lines: if they sit on the real lines, the calibration is good.
@@ -917,7 +992,7 @@ function drawVideoOverlay() {
   }
   // Calibration markers (draggable while calibrating).
   if (vmode === 'calib') {
-    S.calib.pairs.forEach((pr, i) => {
+    view.pairs.forEach((pr, i) => {
       if (!pr.img) return;
       const g = el('g', { 'data-pair': i, transform: `translate(${pr.img[0]},${pr.img[1]})`, style: 'cursor:move' }, vov);
       el('circle', { r: 11 * k, fill: 'rgba(245,197,66,.25)', stroke: '#f5c542', 'stroke-width': 2.5 * k }, g);
@@ -1209,16 +1284,39 @@ function markLiveAnnos() {
 // 9. EXPORT / IMPORT — the replay.json the 3D engine reads.
 // ============================================================
 const SAMPLE_DT = 0.1;
+function exportTimes(D) {
+  // Extra samples can move the detected kick or the first frame over the
+  // goal line. Keep the original clock and only densify new material.
+  const times = new Set(S.sourceTimes || []);
+  function sample(start, end) {
+    for (let i = 1; start + i * SAMPLE_DT < end; i++) {
+      const time = r2(start + i * SAMPLE_DT);
+      if (time > start && time < end) times.add(time);
+    }
+  }
+  if (!S.sourceTimes) times.add(0);
+  sample(S.sourceTimes?.at(-1) ?? 0, D);
+  times.add(D);
+  for (const track of Object.values(S.keys)) for (const k of track) times.add(k.t);
+  S.ball.forEach((k,i) => {
+    times.add(k.t);
+    const next = S.ball[i+1];
+    if (next && (k.loft || (k.owner && k.owner === next.owner))) {
+      if (S.sourceTimes) sample(k.t, next.t);
+      if (k.loft) times.add((k.t + next.t) / 2);
+    }
+  });
+  return [...times].sort((a,b) => a-b);
+}
 function buildReplay() {
   const D = duration();
   const live = S.players.filter(p => (S.keys[p.uid] || []).length);
   const frames = [];
-  const n = Math.round(D / SAMPLE_DT);
-  for (let i = 0; i <= n; i++) {
-    const s = r2(i * SAMPLE_DT), b = ballAt(s);
+  for (const s of exportTimes(D)) {
+    const b = ballAt(s);
     frames.push({
-      t: s, ball: [r2(b.x), r2(b.y), r2(b.z)],
-      players: live.map(p => { const q = playerAt(p.uid, s); return { id: engineId(p), team: p.team, x: r2(q.x), y: r2(q.y) }; }),
+      t: s, ball: [b.x, b.y, b.z],
+      players: live.map(p => { const q = playerAt(p.uid, s); return { id: engineId(p), team: p.team, x: q.x, y: q.y }; }),
     });
   }
   const ids = Object.fromEntries(S.players.map(p => [p.uid, engineId(p)]));
@@ -1232,11 +1330,11 @@ function buildReplay() {
   }).filter(a => !(a.type === 'highlight' && !a.player) && !(a.type === 'lane' && (!a.from || !a.to)));
   const team = k => ({ ...S.teams[k], players: teamPlayers(k).map(p => ({ id: engineId(p), name: p.name, ...(p.gk ? { keeper: true } : {}) })) });
   return {
-    meta: { title: S.title, fps: 25, pitch: { length: L, width: W }, score: S.score, source: 'foot3d editor' },
+    meta: { title: S.title, fps: S.fps ?? FPS, pitch: { length: L, width: W }, score: S.score, source: 'foot3d editor' },
     teams: { home: team('home'), away: team('away') },
     frames, annotations,
     // Everything the editor needs to reopen this file exactly as it was.
-    editor: { ...JSON.parse(JSON.stringify(S)), calib: undefined },
+    editor: structuredClone(S),
   };
 }
 function problems() {
@@ -1256,7 +1354,7 @@ $('exportBtn').onclick = () => {
   pause();
   const text = exportText();
   const p = problems();
-  $('exportInfo').replaceChildren(`${fileName()} · ${(text.length / 1024).toFixed(0)} Ko · ${duration().toFixed(1)} s échantillonnées toutes les ${SAMPLE_DT} s.`,
+  $('exportInfo').replaceChildren(`${fileName()} · ${(text.length / 1024).toFixed(0)} Ko · ${duration().toFixed(2)} s · ${S.ball.length} clés ballon · ${S.calib.pairs.length} repères de calibration`,
     ...p.map(x => h('span', { class: 'warn', style: 'display:block' }, '⚠ ' + x)),
     h('span', { style: 'display:block' }, 'Puis, dans le dépôt : ', h('kbd', {}, 'python engine/build.py data/' + fileName()), ' pour le moteur, ou ', h('kbd', {}, 'python engine/export_video.py data/' + fileName()), ' pour la vidéo.'));
   $('jsonOut').value = text;
@@ -1278,10 +1376,14 @@ $('openFile').onchange = async e => {
   e.target.value = '';
   try {
     const data = JSON.parse(await f.text());
+    const project = data.editor ? normalise(data.editor) : fromFrames(data);
+    pause();
     snapshot();
-    S = data.editor ? normalise(data.editor) : fromFrames(data);
+    pending = vdrag = null;
+    S = project;
     fixUidSeq(); sel = null; t = 0;
-    refreshAll(); toast(`${f.name} ouvert`);
+    seekVideo();
+    commit(); toast(`${f.name} ouvert`);
   } catch (err) { toast('Fichier illisible : ' + err.message); }
 };
 function normalise(P) {
@@ -1289,8 +1391,8 @@ function normalise(P) {
   P = { ...base, ...P, video: { ...base.video, ...P.video }, calib: P.calib || { pairs: [] } };
   return P;
 }
-// A replay.json without editor data (written by a script, or the example):
-// keep one key every 0.5 s for each player, and the ball as free keys.
+// Without editor data the samples are the only record of actual contacts.
+// Keep their full precision, including irregular and sub-frame timestamps.
 function fromFrames(data) {
   if (!Array.isArray(data.frames) || !data.frames.length) throw new Error('pas de "frames"');
   const P = emptyProject();
@@ -1301,12 +1403,10 @@ function fromFrames(data) {
   for (const k of ['home', 'away']) for (const p of data.teams?.[k]?.players || []) names[p.id] = p;
   const frames = [...data.frames].sort((a, b) => a.t - b.t);
   const uids = {};
-  let last = -1;
   const lastT = frames[frames.length - 1].t;
+  P.sourceTimes = frames.map(f => f.t);
+  P.fps = data.meta?.fps ?? FPS;
   for (const f of frames) {
-    const keep = f.t - last >= 0.5 - 1e-6 || f.t === lastT;
-    if (!keep) continue;
-    last = f.t;
     for (const p of f.players) {
       if (!uids[p.id]) {
         const uid = 'p' + (Object.keys(uids).length + 1);
@@ -1314,9 +1414,9 @@ function fromFrames(data) {
         P.players.push({ uid, team: p.team, num: +String(p.id).replace(/^\D+/, '') || Object.keys(uids).length, name: names[p.id]?.name || '', gk: !!names[p.id]?.keeper });
         P.keys[uid] = [];
       }
-      P.keys[uids[p.id]].push({ t: r2(f.t), x: p.x, y: p.y });
+      P.keys[uids[p.id]].push({ t: f.t, x: p.x, y: p.y });
     }
-    P.ball.push({ t: r2(f.t), owner: null, x: f.ball[0], y: f.ball[1], z: f.ball[2] || 0, loft: 0 });
+    P.ball.push({ t: f.t, owner: null, x: f.ball[0], y: f.ball[1], z: f.ball[2] ?? 0, loft: 0 });
   }
   // Goalkeepers: closest to a goal line at the start.
   for (const team of ['home', 'away']) {
@@ -1358,7 +1458,8 @@ $('newSel').onchange = e => {
   if (!confirmLike('Remplacer le projet en cours ? (Ctrl+Z pour revenir)')) return;
   snapshot(); uidSeq = 1;
   S = v === 'blank' ? blankProject() : fraEspProject();
-  sel = null; t = 0; refreshAll();
+  pending = vdrag = null;
+  sel = null; t = 0; commit();
 };
 $('title').onchange = e => { snapshot(); S.title = e.target.value; commit(); };
 $('undoBtn').onclick = undo; $('redoBtn').onclick = redo;
@@ -1384,16 +1485,18 @@ function updateHints() {
   else ph = p ? `<b>${p}</b> sélectionné · glisse pour poser une clé à ${fmt(t)} · <kbd>B</kbd> ballon · <kbd>Tab</kbd> suivant` : 'Clique un joueur ou le ballon. Les cercles pleins ont une clé à cet instant, les pointillés sont interpolés.';
   $('phint').innerHTML = ph;
   let vh = '';
-  if (!media) vh = '';
+  const view = currentCalibration();
+  if (!media) vh = view.pairs.length ? 'Repères sauvegardés. Recharge la même vidéo ou image pour les retrouver.' : '';
   else if (vmode === 'calib') {
-    const n = S.calib.pairs.filter(q => q.img && q.pitch).length;
+    const n = view.pairs.filter(q => q.img && q.pitch).length;
     vh = n < 4 ? `Calibration : ${n} / 4 points. Clique un point net de la vidéo (coin, croisement de lignes), puis le même sur le terrain.`
       : `Calibration : ${n} points, écart max ${Herr != null ? Herr.toFixed(1).replace('.', ',') + ' m' : '?'}. Glisse un repère pour l\'ajuster, <kbd>Alt</kbd>+clic pour le retirer.`;
   } else if (vmode === 'point') vh = H ? (p ? `Clique les <b>pieds</b> de ${p} dans la vidéo.` : 'Sélectionne un joueur, puis clique ses pieds dans la vidéo.') : 'Calibre d\'abord la vidéo.';
   else if (H) {
-    const stale = media.kind === 'video' && S.calib.vt != null && Math.abs(vid.currentTime - S.calib.vt) > 0.05;
+    const stale = media.kind === 'video' && view.vt != null && Math.abs(vid.currentTime - view.vt) > 0.05;
     vh = stale ? '<span class="warn">Calibration faite sur une autre image : si la caméra a bougé, les lignes bleues ne collent plus. Calibrer puis glisser les repères.</span>' : 'Calibré : les lignes bleues doivent coller aux lignes du terrain.';
   } else vh = 'Pas encore calibré : bouton Calibrer.';
+  if (view.interpolated) vh = '<b>Cadrage interpolé</b> · ' + vh;
   $('vhint').innerHTML = vh;
 }
 
