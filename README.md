@@ -20,6 +20,21 @@ Open `engine/index.html` in Chrome, Edge or Firefox (WebGL on). The page loads t
 
 The engine replays recorded positions. Running, footwork and kicking motions are visual estimates; the data still drives where each player is.
 
+## Build an action by hand: the editor
+
+Open `editor/index.html` in Chrome, Edge or Firefox. It starts on France – Spain (World Cup 2026 semi-final) with the 22 players on the pitch at the 58th minute, ready for Porro's 2-0. Shirt numbers and kit colours in that preset are guesses to check on the footage.
+
+1. **Load the clip** (or a screenshot) on the left. It stays on your computer. Go to the start of the action and press **Caler t = 0 ici**: the replay clock now follows the video.
+2. **Calibrate**: click a clear point in the video (a corner of the box, the penalty spot…), then the same point on the pitch, where it snaps to the markings. Four points that are not on one line are enough. The pitch lines are then drawn over the video: if they sit on the real lines, the calibration is right.
+3. **Point**: select a player, click his feet in the video. The next player is selected automatically. When the camera moves, drag the numbered calibration markers back onto their points.
+4. **Step** 0.5 s with the right arrow key and repeat. Players off camera: drag them on the pitch.
+5. **Ball**: drop it on a player and he carries it. Between two different players it flies in a straight line; the *vol lobé* field lifts it into a lofted pass.
+6. Draw arrows and zones, add highlights, lanes, captions, freezes and slow motion, then **Voir en 3D** and **Exporter replay.json**.
+
+You only place *keys*. Between keys, players follow a cubic Hermite spline whose tangents are speeds in m/s, so uneven gaps between keys don't make anyone speed up. The export samples everything every 0.1 s for the engine, and also keeps the keys in an `editor` block so the file reopens exactly as it was. The editor also opens any replay.json, keeping one key every 0.5 s.
+
+Rebuild the page after changing `editor/template.html` or the engine: `python editor/build.py` (add `--offline node_modules/three` for a standalone file; test it with `node tests/editor.cjs <file>`).
+
 ### Export a video
 
 `engine/export_video.py` renders the action frame by frame and writes a vertical 1080×1920 MP4 (H.264, 30 fps), with the score, captions, freeze-frames and slow motion. Once, in the virtual environment:
@@ -105,9 +120,10 @@ Each phase ends with a concrete result you can see.
 **Done when:** a hand-written 10-second action plays in 3D and exports as a video.
 
 ### Phase 2 — Manual editor + first videos
-- [ ] Load a frame from a clip next to a 2D pitch
-- [ ] Click to place the 22 players and the ball at a few key moments
-- [ ] Export to `replay.json`
+- [x] Load a frame from a clip next to a 2D pitch
+- [x] Click to place the 22 players and the ball at a few key moments (with a 4-point calibration to click players' feet on the video)
+- [x] Export to `replay.json`, with a 3D preview in the editor
+- [ ] Rebuild France – Spain's 2-0 (Porro, 58th minute)
 - [ ] Produce and publish the first 3 videos
 
 **Done when:** a real action goes from clip to published video in under 2 hours.
@@ -198,7 +214,7 @@ Every annotation has a `type`. Times (`start`, `end`, `t`) are in replay seconds
 | `freeze` | `t`, `duration` (real seconds) | playback stops at `t` (freeze-frame) |
 | `slowmo` | `start`, `end`, `rate` (0.4 = 40 % speed) | slow motion |
 
-Optional team fields: `shorts`, `keeper` (goalkeeper shirt colour).
+Optional team fields: `shorts`, `keeper` (goalkeeper shirt colour), `players` (`[{ "id": "A12", "name": "Porro" }]`, used by the editor). Optional `meta.score`: the score before the action, as `[home, away]`.
 
 ---
 

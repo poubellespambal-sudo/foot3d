@@ -514,7 +514,8 @@ function updateScene(t) {
   // Score, goal banner and clock.
   const done = R.goals.filter(g => g.t <= t);
   const h = done.filter(g => g.team === 'home').length;
-  scoreEl.textContent = `${h} – ${done.length - h}`;
+  const [h0, a0] = R.data.meta?.score || [0, 0];   // score before the action
+  scoreEl.textContent = `${h0 + h} – ${a0 + done.length - h}`;
   goalEl.classList.toggle('show', done.some(g => t - g.t < 1.8));
   clockEl.textContent = `${t.toFixed(1).replace('.', ',')} s`;
 }

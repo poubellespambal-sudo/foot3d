@@ -8,9 +8,8 @@ HERE = Path(__file__).resolve().parent
 SAMPLE = HERE.parent / "data" / "example_counter_attack.json"
 
 
-def build(replay=SAMPLE, offline=None):
-    text = replay.read_text(encoding="utf-8").strip()
-    json.loads(text)
+def assemble(offline=None):
+    """The viewer page, with the __REPLAY_JSON__ placeholder still in it."""
     template = (HERE / "template.html").read_text(encoding="utf-8")
     page = re.sub(r"/\* include: ([\w-]+\.js) \*/",
                   lambda m: (HERE / "src" / m[1]).read_text(encoding="utf-8"), template)
@@ -20,6 +19,13 @@ def build(replay=SAMPLE, offline=None):
         page = re.sub(r'^<link [^>]+>\n', '', page, flags=re.MULTILINE)
         page = re.sub(r'<script src="[^"]+/three.min.js"></script>',
                       lambda _: f"<script>/*{license_text}*/\n{three}\n</script>", page)
+    return page
+
+
+def build(replay=SAMPLE, offline=None):
+    text = replay.read_text(encoding="utf-8").strip()
+    json.loads(text)
+    page = assemble(offline)
     # A caption may legitimately contain HTML, including a closing script tag.
     return page.replace("__REPLAY_JSON__", text.replace("<", r"\u003c"))
 

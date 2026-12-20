@@ -24,3 +24,13 @@ The template runs playback, controls, goals, loading and freeing resources. The 
 Poses depend on replay time only; only camera transitions use real time. Near the camera the ball keeps its real 11 cm radius; far views enlarge it so its path stays readable. 3D grass blades are only used in low views. One light casts shadows, and rendering stops while paused once the camera has settled.
 
 `tests/viewer.cjs` instruments an in-memory copy of the offline build. It checks the pose after seeking back, foot contact, the strikes, the five cameras, the score, playback effects, portrait mode and reloading. Software rendering catches WebGL errors; it does not tell how smooth it will be on a given GPU.
+
+## The manual editor
+
+`editor/template.html` is one page with no library. `editor/build.py` embeds the viewer (`assemble()` in `engine/build.py`, placeholder left in) as a JavaScript string, so "Voir en 3D" runs the real engine in an `iframe` on the current export.
+
+- **Project**: players have an internal `uid`; the engine id (`H9`, `A12`) is built from team and shirt number at export, so renumbering a player keeps his keys and annotations.
+- **Keys**: each player has his own sorted list of `{t, x, y}`. The ball has `{t, owner, x, y, z, loft}`: same owner on both sides of a gap = carried at his feet (0.5 m ahead in his running direction), otherwise a straight flight with a parabola of height `loft` on top.
+- **Interpolation**: cubic Hermite, tangents from the neighbouring keys in m/s. Export samples every 0.1 s, and the engine still smooths between samples.
+- **Calibration**: a homography (8 unknowns) from at least 4 image ↔ pitch pairs, by least squares on the normal equations, image coordinates scaled to about [0, 1]. Its inverse draws the pitch lines and the players back onto the video, which is how you check it. Phase 5 will compute the same matrix automatically.
+- **Undo** keeps JSON snapshots of the whole project; the project is also saved in the browser's `localStorage`.

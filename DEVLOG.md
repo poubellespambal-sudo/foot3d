@@ -32,3 +32,12 @@
 - Why frame by frame: a screen recording drops frames when the computer is slow. Here every frame is rendered, however long it takes.
 - The page's frame code moved into a `step(dt)` function, shared by the live loop and the exporter.
 - Next: Phase 2, the manual editor, and the first real action.
+
+## 2026-12-20 — Phase 2: manual editor
+
+- New `editor/`: a top-view pitch next to the match clip. Drag players and the ball to place keys every 0.5 s; the editor interpolates between them and exports a replay.json sampled every 0.1 s.
+- 4-point calibration (homography) between the video and the pitch: click a player's feet in the video to place him. The projected pitch lines show whether the calibration is right.
+- Ball rules: carried by a player, or flying between two keys, optionally lofted.
+- "Voir en 3D" previews the action in the real engine. Starts on France – Spain at 58' (players and kit colours to check).
+- Engine: `meta.score` sets the score before the action (France 0 – 1 Spain before the 2-0).
+- Next: rebuild the 2-0 from the footage, then record the first voice-over.
