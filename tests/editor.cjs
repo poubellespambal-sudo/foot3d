@@ -1,5 +1,5 @@
 // Run with Node + Playwright, against an offline build of the editor:
-//   python editor/build.py --offline node_modules/three -o Foot3D-Editor.html
+//   python editor/build.py --offline -o Foot3D-Editor.html
 //   node tests/editor.cjs Foot3D-Editor.html
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');

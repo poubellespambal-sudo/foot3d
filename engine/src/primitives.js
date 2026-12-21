@@ -3,10 +3,8 @@ const stage = $('stage');
 const DEG = Math.PI / 180;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-// The renderer outputs sRGB (what screens expect). three.js r128 does its
-// lighting maths in "linear" colour, so every CSS-style colour we type has to
-// be converted to linear first. C() does that.
-const C = hex => new THREE.Color(hex).convertSRGBToLinear();
+// CSS colours are sRGB; the lighting maths is linear. three.js converts them.
+const C = hex => new THREE.Color(hex);
 
 // A tiny seeded random generator: the crowd, the grass noise and the skin
 // tones come out the same every time the page loads.
@@ -25,7 +23,7 @@ function canvasTex(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c);
-  if (srgb) t.encoding = THREE.sRGBEncoding;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = ANISO;
   return t;
 }

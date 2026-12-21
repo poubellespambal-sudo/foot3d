@@ -15,22 +15,22 @@ const fs=require('node:fs');
     await page.setContent(html.replace('resize();choose(',`
       window.checkModel=()=>{
         draw();
-        const mesh=current.root.children.find(o=>o.isSkinnedMesh);
+        const mesh=current.meshes.kit;
         const g=mesh.geometry;
         const finite=Object.values(g.attributes).every(a=>a.array.every(Number.isFinite));
         const close=g.drawRange.count;
         current.setDetail(false);
         const far=g.drawRange.count;
-        const ranges=g.drawRange.start===close && close+far===g.index.count && far>0 && far<close;
+        const ranges=mesh.userData.lod.every(([start,n],i,all)=>n>0 && start+n<=g.index.count && (!i || n<all[i-1][1])) && far<close;
         current.setDetail(true);
         const valid=g.index.array.every(i=>i<g.attributes.position.count);
         return {finite,ranges,valid,profile:!!PORTRAITS[document.getElementById('name').textContent],
-          keeper:current.keeper,triangles:close/3,
+          keeper:current.keeper,triangles:Object.values(current.meshes).reduce((n,m)=>n+(m.userData.lod?.[0][1]||0)/3,0),
           calls:renderer.info.render.calls,memory:renderer.info.memory};
       };
       resize();choose(`));
     const snap=async name=>{if(process.argv[3]) await page.screenshot({path:path.join(process.argv[3],name+'.png')})};
-    await page.waitForFunction(()=>window.checkModel,null,{timeout:5000});
+    await page.waitForFunction(()=>window.checkModel,null,{timeout:20000});
     await snap('effectifs');
     await page.click('[data-view=head]');await snap('yamal');
     let n=0,max=0;
@@ -43,8 +43,8 @@ const fs=require('node:fs');
         assert(result.finite);
         assert(result.profile && result.ranges && result.valid,team+' '+id);
         assert.equal(result.keeper,team==='fra26'?id==='16':id==='23');
-        assert(result.calls>=1 && result.calls<=4); // Foot shadows are culled in the close-up.
-        assert(result.memory.textures<=4 && result.memory.geometries<=4);
+        assert(result.calls>=1 && result.calls<=20);
+        assert(result.memory.textures<=24 && result.memory.geometries<=12,'Previous players must be freed: '+JSON.stringify(result.memory));
         max=Math.max(result.triangles,max);n++;
         if(['24','10','5'].includes(id)) await snap(team+'-'+id);
       }

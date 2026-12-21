@@ -1,19 +1,22 @@
 const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(32,1,.04,20);
 const L=105,W=68;
-scene.add(new THREE.HemisphereLight(C('#f1f5ff'),C('#c3b4ad'),.55));
+scene.environment=makeEnvironment('studio');scene.environmentIntensity=.62;
 function light(colour,intensity,x,y,z) {
   const lamp=new THREE.DirectionalLight(C(colour),intensity);
-  lamp.position.set(x,y,z);scene.add(lamp);
+  lamp.position.set(x,y,z);scene.add(lamp);return lamp;
 }
-light('#ffefdf',1.09,-4,4,4);
-light('#cddfff',.28,4,1,4);
-light('#a8ceff',1.47,3,2,-3);
-light('#fff4ca',.52,-4,1,-3);
+const key=light('#fff1e0',2.5,-3,4.2,4);
+key.castShadow=true;key.shadow.mapSize.set(4096,4096);key.shadow.radius=3;
+Object.assign(key.shadow.camera,{left:-1.1,right:1.1,top:1.1,bottom:-1.1,near:1,far:12});
+key.target.position.set(0,1,0);scene.add(key.target);key.shadow.bias=-.0004;key.shadow.normalBias=.006;
+light('#a8c8ff',2.2,3.5,2.4,-3.5);
+light('#ffe2bd',1.1,-4,1.5,-3);
 
 const positions={
   fra26:{'Gardien':[16],'Défenseur':[3,4,5,17,26],'Milieu':[6,8,14],'Attaquant':[7,10,11,12,20]},
   esp26:{'Gardien':[23],'Défenseur':[12,14,22,24],'Milieu':[8,10,16],'Attaquant':[15,19,21]},
 };
+let clock=0;
 let current,team,angle=.32,spinning=false,running=false,view='full',phase=0,dirty=true;
 const press=(el,on)=>el.setAttribute('aria-pressed',String(on));
 
@@ -31,13 +34,14 @@ function choose(squad,num) {
     current.root.traverse(o=>{
       if(!o.isMesh) return;
       resources.add(o.geometry); resources.add(o.material);
-      if(o.material.map && o.material.map!==blobTex) resources.add(o.material.map);
+      for(const t of [o.material.map]) if(t && t!==blobTex && !sharedTexture(t)) resources.add(t);
       if(o.skeleton) resources.add(o.skeleton);
     });
     resources.forEach(o=>o.dispose());
   }
   current=next;scene.add(current.root);
-  current.track=[0,5].map(t=>({t,x:L/2,y:W/2-6*t,phase:t*cadence(6)}));
+  current.track=[-2,8].map(t=>({t,x:L/2,y:W/2-6*t}));
+  prepareMotion(current,current.track.map(p=>({t:p.t,x:p.x,y:p.y-8,z:.5})));
   $('name').textContent=name;
   $('role').textContent=position+'  /  N° '+num;
   $('country').textContent=data.name;
@@ -88,14 +92,14 @@ function resize() {
 }
 new ResizeObserver(resize).observe(stage);
 function draw() {
-  studioPose(current,angle);
+  studioPose(current,angle,clock);worldTime.value=clock;
   const scale=current.root.scale.y;
   if(running) {
     const t=1+phase%2;
     posePlayer(current,t,{x:L/2,y:W/2-6*t-8,z:.5});
     current.root.position.set(0,0,0);current.root.rotation.y=angle;
   }
-  const [height,span]=view==='full'?[.95,2.43]:view==='chest'?[1.39,1.14]:[1.678,running?.58:.434];
+  const [height,span]=view==='full'?[.95,2.43]:view==='chest'?[1.39,1.14]:[1.695,running?.62:.46];
   const target=scale*(height-(view==='full'&&stage.clientHeight<560?.047:0));
   const distance=span*scale/(2*Math.tan(camera.fov*DEG/2))*Math.max(1,(view==='head'?.7:.55)/camera.aspect);
   camera.position.set(0,target+.028,distance);
@@ -107,7 +111,8 @@ function tick(now) {
   const dt=Math.min(.06,(now-prev)/1000);prev=now;
   if(spinning) angle+=dt*.78;
   if(running) phase+=dt;
+  clock+=dt;
   if(dirty||running||spinning) draw();
   requestAnimationFrame(tick);
 }
-resize();choose('esp26',19);setView('head');tick(0);
+loadPlayerAssets().then(()=>{resize();choose('esp26',19);setView('full');tick(0);}).catch(e=>{$('name').textContent=e.message;});

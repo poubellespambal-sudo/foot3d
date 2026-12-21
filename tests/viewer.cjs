@@ -16,12 +16,12 @@ async function run() {
     page.on('console', e => { if(e.type()==='error') errors.push(e.text()); });
     // Drive the real animation loop with explicit timestamps, keeping the
     // instrumentation out of the shipped HTML.
-    await page.setContent(html.replace('let prev = performance.now(),',`
+    await page.setContent(html.replace('let prev = performance.now();',`
       const pending=[];
       window.requestAnimationFrame = cb=>pending.push(cb);
       window.inspectScene = () => ({R, camera, renderer, updateScene, seek, setPlaying, t, hold});
       window.tick = () => pending.shift()(prev+100);
-      let prev = performance.now(),`));
+      let prev = performance.now();`));
     await page.waitForFunction(()=>window.inspectScene?.().R!==undefined && !document.getElementById('loading'),null,{polling:100});
     assert.deepEqual(errors,[]);
     const stats = await page.evaluate(()=>{
@@ -31,19 +31,19 @@ async function run() {
       const v=new THREE.Vector3();
       const snap=t=>{
         updateScene(t); R.scene.updateMatrixWorld(true);
-        return JSON.stringify([R.ball.quaternion.toArray(),...p.legs.map(l=>l.foot.matrixWorld.elements)]);
+        return JSON.stringify([R.ball.quaternion.toArray(),...Object.values(p.bones).map(b=>b.matrixWorld.elements)]);
       };
       const a=snap(6.4); snap(1.7);
       const same=a===snap(6.4);
-      for(const leg of p.legs) {
-        v.set(0,-.04,.17).applyMatrix4(leg.foot.matrixWorld);
+      for(const s of 'lr') {                                // the instep, above the toe joint
+        v.set(0,.03,.02).applyMatrix4(p.bones['ball_'+s].matrixWorld);
         distance=Math.min(distance,v.distanceTo(R.ball.position));
       }
       for(let i=0;i<=450;i++) {
         updateScene(i/50); R.scene.updateMatrixWorld(true);
-        for(const actor of R.actors.values()) for(const leg of actor.legs) {
-          for(const z of [-.024,.127]) {
-            v.set(0,-.088,z).applyMatrix4(leg.foot.matrixWorld);
+        for(const actor of R.actors.values()) for(const s of 'lr') {
+          for(const [bone,z] of [['foot_',-.05],['ball_',.06]]) {
+            v.set(0,-actor.rest[bone+s].y,z).applyMatrix4(actor.bones[bone+s].matrixWorld);
             minY=Math.min(minY,v.y);
           }
         }
@@ -87,10 +87,14 @@ async function run() {
     assert.equal(checks.carrier,false);
     await page.evaluate(()=>document.querySelector('#tVert').click());
     await page.waitForFunction(()=>Math.abs(inspectScene().camera.aspect-9/16)<.01,null,{polling:100});
+    const memory=await page.evaluate(()=>({...inspectScene().renderer.info.memory}));
     await page.locator('#file').setInputFiles(path.join(__dirname,'../data/example_counter_attack.json'));
     await page.waitForFunction(()=>inspectScene().t===0 || document.querySelector('#err').textContent,null,{polling:100});
     assert.equal(await page.locator('#err').textContent(),'');
     await page.evaluate(()=>tick());
+    const after=await page.evaluate(()=>({...inspectScene().renderer.info.memory}));
+    console.log('GPU objects before and after reloading',memory,after);
+    assert(after.textures<=memory.textures && after.geometries<=memory.geometries,'Reloading leaks graphics memory');
     assert.deepEqual(errors,[]);
     console.log('Replay, poses, controls, portrait, reload and WebGL OK');
   } finally { await browser.close(); }

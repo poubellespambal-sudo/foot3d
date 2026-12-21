@@ -11,10 +11,10 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "engine"))
-from build import assemble  # noqa: E402  (engine/build.py)
+from build import assemble, offline_argument  # noqa: E402  (engine/build.py)
 
 
-def build(offline=None, action=""):
+def build(offline=False, action=""):
     template = (HERE / "template.html").read_text(encoding="utf-8")
     template = template.replace("/* include: squads.js */", (HERE.parent / "engine/src/squads.js").read_text(encoding="utf-8"))
     for module in ("camera-motion.js", "camera-tracking.js", "france-espagne.js"):
@@ -22,7 +22,7 @@ def build(offline=None, action=""):
         assert template.count(include) == 1
         template = template.replace(include, (HERE / module).read_text(encoding="utf-8"))
     template = template.replace('data-start=""', f'data-start="{action}"')
-    engine = assemble(offline)
+    engine = assemble(offline, prefix="../engine/")
     # "<" escaped so the viewer's own </script> tags can't end ours.
     js = json.dumps(engine, ensure_ascii=False).replace("<", r"\u003c")
     marker = "/* ENGINE_HTML */null"
@@ -33,8 +33,8 @@ def build(offline=None, action=""):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-o", "--output", type=Path, default=HERE / "index.html")
-    parser.add_argument("--offline", type=Path, help="Local three@0.128.0 package directory")
+    offline_argument(parser)
     parser.add_argument("--action", choices=["centre", "penalty", "porro"], default="")
     args = parser.parse_args()
-    args.output.write_text(build(args.offline, args.action), encoding="utf-8")
+    args.output.write_text(build(bool(args.offline), args.action), encoding="utf-8")
     print(f"{args.output} built")

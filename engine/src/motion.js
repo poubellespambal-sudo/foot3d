@@ -1,7 +1,3 @@
-function cadence(speed) {
-  return Math.min(ART.maxCadence, speed/(1.04 + .36*speed));
-}
-
 // A kick is a low ball leaving a nearby player at speed after a change of
 // velocity. This is purely visual: it never changes the recorded trajectories.
 function detectKicks(actors, ball) {
@@ -35,146 +31,320 @@ function detectKicks(actors, ball) {
     const separation = (Math.hypot(c.x-dest.x,c.y-dest.y)-range)/(c.t-b.t);
     if (separation<3 || (!scripted && Math.abs(diff)>1.65)) continue;
     const facing = aim + .72*diff;
-    nearest.actor.kicks.push({t:b.t, facing, side:scripted?.motion.touch.side || (diff>0?1:-1), reach:clamp(range-.275,.12,.53), height:b.z});
+    nearest.actor.kicks.push({t:b.t, facing, side:scripted?.motion.touch.side || (diff>0?1:-1), power:Math.hypot(dx,dz), aim, ball:{x:b.x,y:b.y,z:b.z}});
     last = b.t;
     finisher = nearest.id;
   }
   return finisher;
 }
 
-// Two-link inverse kinematics. The target is the ankle relative to the hip.
-// Keeping a flat sole during stance also avoids the old tiptoe running pose.
-function placeLeg(leg, forward, drop, spread, pitch) {
-  const a = ART.thigh, b = ART.shin;
-  const d = clamp(Math.hypot(drop,forward),Math.abs(a-b)+.001,a+b-.0001);
-  const thigh = -Math.atan2(forward,drop)-Math.acos(clamp((a*a+d*d-b*b)/(2*a*d),-1,1));
-  const knee = Math.acos(clamp((d*d-a*a-b*b)/(2*a*b),-1,1));
-  leg.thigh.rotation.set(thigh,0,spread,'ZXY');
-  leg.knee.rotation.x = knee;
-  leg.foot.rotation.set(pitch-thigh-knee,0,-spread,'XYZ');
+// Player animation. Everything is a function of the replay time, so dragging
+// the slider back always gives the same pose. Three layers:
+//   1. a timeline per player, computed once: smoothed speed, heading, lean, stride phase;
+//   2. motion-capture cycles (walk, jog, run, sprint, back, side) mixed by speed and direction;
+//   3. poses for what the captures don't contain: kicks, dives, falls, looking at the ball.
+const GRID = 1 / 60;
+// Stride length (metres for two steps) by speed, in line with real runners.
+const STRIDE = [[0, .8], [1, 1.2], [2.6, 2.05], [3.8, 2.65], [5, 3.2], [7, 3.95], [9.5, 4.6]];
+const GAITS = [['idle', 0], ['walk', 1.25], ['jog', 2.9], ['run', 4.7], ['sprint', 7]];
+function table(rows, x) {
+  for (let i = 1; i < rows.length; i++) if (x <= rows[i][0]) return mix(rows[i-1][1], rows[i][1], (x-rows[i-1][0])/(rows[i][0]-rows[i-1][0]));
+  return rows[rows.length-1][1];
+}
+function gaussian(values, sigma) {
+  const r = Math.ceil(sigma*2.5), k = [], out = new Float32Array(values.length), last = values.length-1;
+  let sum = 0;
+  for (let i = -r; i <= r; i++) { const w = Math.exp(-.5*(i/sigma)**2); k.push(w); sum += w; }
+  for (let i = 0; i <= last; i++) { let v = 0; for (let j = -r; j <= r; j++) v += values[clamp(i+j, 0, last)]*k[j+r]; out[i] = v/sum; }
+  return out;
 }
 
-function posePlayer(p,t,ball) {
-  const track = p.track;
-  const at = dt => sampleAt(track,t+dt,['x','y'],['x','y']);
-  const mid = sampleAt(track,t,['x','y','phase'],['x','y']);
-  const prev = at(-.105), next = at(.105);
-  const span = Math.max(.001,Math.min(t+.105,track[track.length-1].t)-Math.max(t-.105,track[0].t));
-  const vx = (next.x-prev.x)/span, vz = (prev.y-next.y)/span;
-  const speed = Math.hypot(vx,vz), moving = smooth(.03,.85,speed);
-  const run = smooth(1.2,6.8,speed), sprint = smooth(5,9,speed);
-  const keeper = p.keeper, dist = Math.hypot(ball.x-mid.x,ball.y-mid.y);
-  const gaze = Math.atan2(ball.x-mid.x,mid.y-ball.y);
-  const direction = Math.atan2(vx,vz);
-  const stance = keeper ? 1-smooth(5,22,dist) : 0;
-  const guard = p.guard;
-  const reach = guard ? smooth(-.42,-.01,t-guard.t)*(1-smooth(.09,.6,t-guard.t)) : 0;
-  let heading = keeper ? gaze : gaze + wrapAngle(direction-gaze)*moving;
-  if (keeper) {
-    // Stay square to the field as the ball passes the keeper.
-    const front = track[0].x<L/2 ? Math.PI/2 : -Math.PI/2;
-    heading = front+clamp(wrapAngle(gaze-front),-1.08,1.08)*(1-reach);
+function prepareMotion(p, ball) {
+  const track = p.track, t0 = track[0].t, n = Math.max(2, Math.ceil((track[track.length-1].t-t0)/GRID)+1);
+  const X = new Float32Array(n), Z = new Float32Array(n), gaze = new Float32Array(n);
+  const s = {}, b = {};
+  for (let i = 0; i < n; i++) {
+    const t = t0+i*GRID;
+    sampleAt(track, t, ['x','y'], ['x','y'], s); sampleAt(ball, t, ['x','y'], [], b);
+    X[i] = s.x-L/2; Z[i] = W/2-s.y; gaze[i] = Math.atan2(b.x-s.x, s.y-b.y);
   }
-  const event = p.kicks.find(e=> t>=e.t-ART.kickLead && t<=e.t+ART.kickFollow);
-  const k = event ? t-event.t : 0;
-  const kick = event ? smooth(-ART.kickLead,-.08,k)*(1-smooth(.095,ART.kickFollow,k)) : 0;
+  const diff = a => a.map((_, i) => (a[Math.min(n-1,i+1)]-a[Math.max(0,i-1)])/(GRID*(Math.min(n-1,i+1)-Math.max(0,i-1))));
+  const vx = gaussian(diff(X), 6), vz = gaussian(diff(Z), 6), ax = gaussian(diff(vx), 7), az = gaussian(diff(vz), 7);
+  const speed = vx.map((v, i) => Math.hypot(v, vz[i]));
+  // Heading: face the ball when slow (so defenders shuffle and backpedal), face
+  // the run when fast. Unwrapped, then smoothed in both directions: the turn
+  // starts slightly before the change of direction, as in real life.
+  const front = track[0].x < L/2 ? Math.PI/2 : -Math.PI/2, face = new Float32Array(n);
+  let previous = gaze[0];
+  for (let i = 0; i < n; i++) {
+    const go = Math.atan2(vx[i], vz[i]);
+    const free = p.keeper ? smooth(4.2, 6, speed[i]) : smooth(1.7, 3.6, speed[i]);
+    const look = p.keeper ? front+clamp(wrapAngle(gaze[i]-front), -1.08, 1.08) : gaze[i];
+    let want = look+wrapAngle(go-look)*free;
+    want = previous+wrapAngle(want-previous);
+    face[i] = previous = want;
+  }
+  const heading = gaussian(face, 9), phase = new Float32Array(n);
+  // Stride phase: distance divided by stride length. Backwards and sideways
+  // steps are shorter.
+  for (let i = 1; i < n; i++) {
+    const d = Math.atan2(vx[i], vz[i])-heading[i], forward = Math.max(0, Math.cos(d));
+    const stride = mix(Math.min(1.45, .78+.2*speed[i]), table(STRIDE, speed[i]), forward*forward);
+    phase[i] = phase[i-1]+Math.min(ART.maxCadence, speed[i]/stride)*GRID;
+  }
+  p.line = {t0, n, X, Z, vx, vz, ax, az, speed, heading, phase, gaze};
+}
+function lineAt(line, t, out) {
+  const f = clamp((t-line.t0)/GRID, 0, line.n-1), i = Math.min(line.n-2, Math.floor(f)), u = f-i;
+  for (const k of ['X','Z','vx','vz','ax','az','speed','heading','phase']) out[k] = mix(line[k][i], line[k][i+1], u);
+  return out;
+}
+
+const M = {q: new THREE.Quaternion(), r: new THREE.Quaternion(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3(), e: new THREE.Euler(), m: new THREE.Matrix4()};
+const POSE = {q: null, h: [0,0,0], w: 0};
+// Add a motion-capture cycle to the pose being mixed. "mirror" swaps left and right.
+let MIRROR = null;
+function addClip(name, phase, weight, mirror) {
+  if (weight < .002) return;
+  const clip = BODY.clips[name], n = BODY.bones.length, f = (phase-Math.floor(phase))*32, i = Math.floor(f)%32, j = (i+1)%32, u = f-Math.floor(f);
+  for (let b = 0; b < n; b++) {
+    const s = mirror ? MIRROR[b] : b, o = 4*b, A = (i*n+s)*4, B = (j*n+s)*4;
+    let dot = 0;
+    for (let k = 0; k < 4; k++) dot += clip.q[A+k]*clip.q[B+k];
+    const g = dot < 0 ? -1 : 1, v = [0,0,0,0];
+    for (let k = 0; k < 4; k++) v[k] = mix(clip.q[A+k], g*clip.q[B+k], u);
+    if (mirror) { v[1] = -v[1]; v[2] = -v[2]; }
+    dot = POSE.q[o]*v[0]+POSE.q[o+1]*v[1]+POSE.q[o+2]*v[2]+POSE.q[o+3]*v[3];
+    const w = dot < 0 ? -weight : weight;
+    for (let k = 0; k < 4; k++) POSE.q[o+k] += w*v[k];
+  }
+  for (let k = 0; k < 3; k++) POSE.h[k] += weight*mix(clip.h[3*i+k], clip.h[3*j+k], u)*(mirror && k === 0 ? -1 : 1);
+  POSE.w += weight;
+}
+
+const rotX = a => M.r.setFromAxisAngle(M.a.set(1,0,0), a);
+const turn = (bone, x, y = 0, z = 0) => bone.quaternion.multiply(M.r.setFromEuler(M.e.set(x,y,z,'YXZ')));
+// Blend a bone towards an absolute local rotation.
+const towards = (bone, w, x, y = 0, z = 0) => bone.quaternion.slerp(M.r.setFromEuler(M.e.set(x,y,z,'YXZ')), w);
+// Point a limb: rotate the bone so that its resting direction becomes "dir",
+// expressed in the space of the trunk. Used for the arms of keepers and kickers.
+function aim(p, name, child, dir, w) {
+  if (w <= 0) return;
+  const bone = p.bones[name], parent = bone.parent;
+  M.a.subVectors(p.rest[child], p.rest[name]).normalize();
+  // direction in the parent's space, knowing the trunk's own rotation
+  M.b.set(...dir).normalize();
+  M.q.identity();
+  for (let b = parent; b && b.name !== 'spine_03'; b = b.parent) M.q.premultiply(b.quaternion);
+  M.b.applyQuaternion(M.q.invert());
+  M.r.setFromUnitVectors(M.a, M.b);
+  bone.quaternion.slerp(M.r, w);
+}
+// Two-bone inverse kinematics: put the ankle of leg s at a target (in the
+// player's own frame), bending the knee forwards.
+function reachLeg(p, s, target, w) {
+  if (w <= 0) return;
+  const {pelvis} = p.bones, thigh = p.bones['thigh_'+s], calf = p.bones['calf_'+s];
+  const inv = M.q.copy(pelvis.quaternion).invert();
+  const hip = M.a.subVectors(p.rest['thigh_'+s], p.rest.pelvis);
+  const goal = M.b.copy(target).sub(pelvis.position).applyQuaternion(inv).sub(hip);
+  const la = p.legLength[0], lb = p.legLength[1], d = clamp(goal.length(), .25, la+lb-.002);
+  const knee = Math.PI-Math.acos(clamp((la*la+lb*lb-d*d)/(2*la*lb), -1, 1));
+  const lead = Math.acos(clamp((la*la+d*d-lb*lb)/(2*la*d), -1, 1));
+  goal.normalize();
+  const rest = M.c.subVectors(p.rest['calf_'+s], p.rest['thigh_'+s]).normalize();
+  const shin = M.d.subVectors(p.rest['foot_'+s], p.rest['calf_'+s]).normalize();
+  const swing = new THREE.Quaternion().setFromUnitVectors(rest, goal);
+  const hinge = new THREE.Vector3(-1,0,0);
+  swing.premultiply(new THREE.Quaternion().setFromAxisAngle(hinge, lead));
+  thigh.quaternion.slerp(swing, w);
+  const straight = new THREE.Quaternion().setFromUnitVectors(shin, rest);
+  calf.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(M.a.set(1,0,0), knee).multiply(straight), w);
+}
+// Hold the sole level (or tilted by "pitch") whatever the leg is doing.
+function levelFoot(p, s, pitch, yaw, w) {
+  if (w <= 0) return;
+  const foot = p.bones['foot_'+s];
+  M.q.copy(p.bones.pelvis.quaternion).multiply(p.bones['thigh_'+s].quaternion).multiply(p.bones['calf_'+s].quaternion).invert();
+  M.q.multiply(M.r.setFromEuler(M.e.set(pitch, yaw, 0, 'YXZ')));
+  foot.quaternion.slerp(M.q, w);
+}
+// Lowest point of both soles, in the player's frame.
+const SOLE = [[0,-.05],[0,.02]], TOE = [[0,0],[0,.075]];
+function lowestSole(p, side) {
+  let low = Infinity;
+  for (const s of side || 'lr') {
+    M.q.copy(p.bones.pelvis.quaternion); M.b.copy(p.bones.pelvis.position);
+    for (const n of ['thigh_','calf_','foot_','ball_']) {
+      const b = p.bones[n+s];
+      M.b.add(M.a.copy(b.position).applyQuaternion(M.q)); M.q.multiply(b.quaternion);
+      if (n === 'foot_' || n === 'ball_') for (const [,z] of n === 'foot_' ? SOLE : TOE) {
+        const y = M.a.set(0, -p.rest[n+s].y, z).applyQuaternion(M.q).y+M.b.y;
+        if (y < low) low = y;
+      }
+    }
+  }
+  return low;
+}
+
+const now = {};
+function posePlayer(p, t, ball) {
+  if (!p.line) prepareMotion(p, R.tracks.ball);
+  if (!MIRROR) { const names = BODY.bones.map(b=>b[0]); MIRROR = names.map(n=>names.indexOf(n.endsWith('_l') ? n.slice(0,-1)+'r' : n.endsWith('_r') ? n.slice(0,-1)+'l' : n)); }
+  if (!p.legLength) p.legLength = [p.rest.thigh_l.distanceTo(p.rest.calf_l), p.rest.calf_l.distanceTo(p.rest.foot_l)];
+  lineAt(p.line, t, now);
+  const {speed} = now, B = p.bones, scale = p.root.scale.y;
+  const event = p.kicks.find(e => t >= e.t-ART.kickLead && t <= e.t+ART.kickFollow), k = event ? t-event.t : 0;
+  const kick = event ? smooth(-ART.kickLead, -.16, k)*(1-smooth(.2, ART.kickFollow, k)) : 0;
+  let heading = now.heading;
   if (event) heading += wrapAngle(event.facing-heading)*kick;
-  p.root.position.set(mid.x-L/2,0,W/2-mid.y);
-  p.root.rotation.y = heading;
-  p.hips.rotation.set(0,0,0);
-  const turn = moving*clamp((vx*(prev.y+next.y-2*mid.y)+vz*(prev.x+next.x-2*mid.x))*.36,-.19,.19);
-  const cycle = (mid.phase+p.offset)%1, wave = Math.sin(cycle*2*Math.PI);
-  const inhale = Math.sin(t*3.4+p.offset*6.28);
-  const travel = speed / Math.max(.01,cadence(speed))/p.root.scale.x;
-  const support = clamp(.58/Math.max(.5,travel),.13,.56);
-  const bounce = .5-.5*Math.cos((cycle-support*.5)*Math.PI*4);
-  const height = mix(.951+.004*inhale, .909-.042*run+bounce*(.025+.078*run),moving);
-  const hipY = mix(height,.882,kick)-.108*stance;
-  p.hips.position.y = hipY;
-  p.hips.position.x = wave*.021*moving-(event ? event.side*.042*kick : 0);
-  p.body.rotation.set(.055+.196*run+.08*stance-.095*kick+.006*inhale,
-    -.23*wave*moving+(event ? event.side*kick*(.18-.54*smooth(-.1,.13,k)):0),turn+.024*wave*moving);
-  if (guard) p.body.rotation.z -= guard.side*reach*.58;
-  const glance = wrapAngle(gaze-heading);
-  p.head.rotation.y = clamp(glance,-.88,.88)*.78*(1-smooth(2.42,Math.PI,Math.abs(glance)))-p.body.rotation.y*.65;
-  p.head.rotation.x = -.78*p.body.rotation.x+clamp(Math.atan2(1.55-ball.z,dist),-.38,.28);
+  p.root.position.set(now.X, 0, now.Z);
+  p.root.rotation.set(0, heading, 0);
 
-  p.legs.forEach((leg,i)=>{
-    const s = i*2-1;
-    const u = (cycle+i*.5)%1, swing = clamp((u-support)/(1-support),0,1);
-    // Stance travels backwards at ground speed. During recovery the heel
-    // rises first, then the knee drives forward before the foot extends.
-    const half = .5*travel*support;
-    let z = u<support ? half-travel*u :
-      half*(2*smooth(.17,.91,swing)-1) - (.077+.23*run)*Math.sin(2*Math.PI*swing);
-    let lift = Math.sin(Math.PI*swing)*(.099+(.285*run+.082*sprint)*(1.4-swing));
-    let pitch = Math.sin(Math.PI*swing)*(.3+run*.86)*(1.32-1.6*swing);
-    let spread = s*(.046+.17*stance);
-    if (keeper) {
-      const lateral = Math.sin(direction-heading);
-      spread += z*lateral*.75;
-      z *= Math.cos(direction-heading)*.72;
-      lift *= .54; pitch *= .46;
+  // 1. Mix the captured cycles.
+  const phase = now.phase+p.offset, way = Math.atan2(now.vx, now.vz)-now.heading;
+  const c = Math.cos(way), sn = Math.sin(way), moving = smooth(.12, 1, speed);
+  const fw = Math.max(0,c)**2, bw = Math.max(0,-c)**2, sw = sn*sn;
+  POSE.q = POSE.q || new Float32Array(BODY.bones.length*4);
+  POSE.q.fill(0); POSE.h[0] = POSE.h[1] = POSE.h[2] = POSE.w = 0;
+  const calm = 1-smooth(.1, 1.15, speed);
+  addClip('idle', t*.19+p.offset, calm+1e-3);
+  const forward = (1-calm)*mix(fw, 1, smooth(3.4, 5, speed)), rest = (1-calm)-forward;
+  for (let i = 1; i < GAITS.length; i++) {
+    const [name, v] = GAITS[i], lo = i > 1 ? GAITS[i-1][1] : -1, hi = GAITS[i+1]?.[1] ?? 99;
+    const w = speed <= v ? (i === 1 ? 1 : clamp((speed-lo)/(v-lo),0,1)) : clamp((hi-speed)/(hi-v),0,1);
+    addClip(name, phase, forward*(i === GAITS.length-1 && speed > v ? 1 : w));
+  }
+  addClip('back', phase, rest*bw/(bw+sw+1e-6));
+  // The captured side step goes to the player's right (-X).
+  addClip('side', phase, rest*sw/(bw+sw+1e-6), sn > 0);
+  BODY.bones.forEach(([name], i) => B[name].quaternion.fromArray(POSE.q, 4*i).normalize());
+  const hips = B.pelvis;
+  hips.position.set(POSE.h[0]/POSE.w, POSE.h[1]/POSE.w, POSE.h[2]/POSE.w);
+
+  // 2. Longer strides than the captured runner at full speed, lean in turns.
+  const stretch = 1+.22*smooth(4.5, 8.5, speed);
+  if (stretch > 1.001) for (const s of 'lr') {
+    const q = B['thigh_'+s].quaternion, half = Math.acos(clamp(Math.abs(q.w),0,1)), g = Math.sin(half*stretch)/Math.max(1e-5, Math.sin(half)), sign = q.w < 0 ? -1 : 1;
+    q.set(q.x*g*sign, q.y*g*sign, q.z*g*sign, Math.cos(half*stretch));
+  }
+  const ch = Math.cos(heading), sh = Math.sin(heading);
+  const along = now.ax*sh+now.az*ch, across = now.ax*ch-now.az*sh;     // acceleration in the player's frame
+  const roll = clamp(across*.045, -.30, .30)*smooth(1, 4, speed), pitch = clamp(along*.028, -.14, .16)*moving;
+  hips.quaternion.premultiply(M.r.setFromEuler(M.e.set(pitch, 0, -roll)));
+  const breath = Math.sin(t*2.6+p.offset*20);
+  turn(B.spine_02, .012*breath); turn(B.spine_03, .010*breath);
+
+  // 3. Keeper's ready stance: knees bent, hands in front.
+  const near = p.keeper ? 1-smooth(9, 38, Math.hypot(ball.x-now.X-L/2, W/2-now.Z-ball.y)) : 0;
+  const ready = near*(1-smooth(2, 5, speed));
+  if (ready > .01) {
+    hips.position.y -= .17*ready*calm+.05*ready;
+    turn(B.pelvis, .22*ready); turn(B.neck_01, -.12*ready);
+    for (const s of 'lr') {
+      const x = s === 'l' ? 1 : -1, still = ready*calm;
+      reachLeg(p, s, new THREE.Vector3(x*.23, p.rest.foot_l.y, -.02), still); levelFoot(p, s, 0, x*.25, still);
+      aim(p, 'upperarm_'+s, 'lowerarm_'+s, [x*.55, -.85, .28], ready*.9);
+      aim(p, 'lowerarm_'+s, 'hand_'+s, [x*.12, -.12, 1], ready*.9);
     }
-    z = mix(.035*s,z,moving);
-    lift *= moving; pitch *= moving;
-    if (event) {
-      const wind = smooth(-.16,0,k), through = smooth(0,.15,k);
-      const striking = event.side===s;
-      z = mix(z,striking ? mix(-.51,event.reach,wind)+.53*through : -.04-1.7*k,kick);
-      lift = mix(lift,striking ? mix(.39,.038+event.height,wind)+.4*through : 0,kick);
-      pitch = mix(pitch,striking ? .92-.78*wind-.46*through : 0,kick);
-      spread = mix(spread,striking ? -.054*s : .082*s,kick);
+  }
+  if (event) kickPose(p, event, k, kick, ball);
+  if (p.guard) {
+    const g = p.guard, u = smooth(-.42, -.02, t-g.t)*(1-smooth(.12, .7, t-g.t));
+    if (u > 0) {
+      hips.quaternion.premultiply(M.r.setFromEuler(M.e.set(0,0,-g.side*.42*u))); hips.position.x += g.side*.22*u; hips.position.y -= .06*u;
+      for (const s of 'lr') { const own = (s === 'l') === (g.side > 0); aim(p,'upperarm_'+s,'lowerarm_'+s,[g.side*(own?1:.8), own?.55:.5, .35],u); aim(p,'lowerarm_'+s,'hand_'+s,[g.side, .6, .3],u); }
     }
-    const drop = (hipY-ART.ankleHeight-lift)/Math.cos(spread);
-    placeLeg(leg,z,drop,spread,pitch);
-    leg.contact.position.set(p.hips.position.x+s*.103+Math.sin(spread)*drop,.017,z+.062);
-    leg.contact.material.opacity = .94*(1-smooth(.015,.22,lift));
-    leg.contact.visible = leg.contact.material.opacity>.02;
-    const arm = p.arms[i], stride = Math.cos((u-.04)*2*Math.PI);
-    arm.upper.rotation.set(.2+.29*run+stride*moving*(.28+.5*run)-.47*stance,
-      -.09*s,s*(.145+.11*run+.48*stance+.57*kick),'ZXY');
-    arm.elbow.rotation.x = -.31-.46*moving-.63*run-.32*stance-.14*stride*moving;
-    if (guard) {
-      const leading = s===guard.side;
-      arm.upper.rotation.z = mix(arm.upper.rotation.z,s*(leading?1.98:.78),reach);
-      arm.upper.rotation.x = mix(arm.upper.rotation.x,leading?-.28:-.85,reach);
-      arm.elbow.rotation.x = mix(arm.elbow.rotation.x,-.14,reach);
-    }
-  });
-  if (p.motion) specialPose(p,t);
+  }
+
+  // 4. Plant the feet: never through the pitch, never floating when walking.
+  const low = lowestSole(p), flight = .05*smooth(2, 4.5, speed);
+  hips.position.y -= low < 0 ? low : Math.max(0, low-flight);
+  if (p.motion) specialPose(p, t);
+
+  // 5. Eyes on the ball, within what a neck can do.
+  const gx = ball.x-L/2-now.X, gz = W/2-ball.y-now.Z, dist = Math.max(.6, Math.hypot(gx, gz));
+  const yaw = wrapAngle(Math.atan2(gx, gz)-heading), attention = (1-smooth(1.9, 2.7, Math.abs(yaw)))*(1-(p.down || 0));
+  const ly = clamp(yaw, -1.15, 1.15)*attention, lp = clamp(Math.atan2(1.6-(ball.z||0), dist), -.45, .62)*attention;
+  // cancel the trunk's own forward lean, then look
+  M.q.copy(B.pelvis.quaternion).multiply(B.spine_01.quaternion).multiply(B.spine_02.quaternion).multiply(B.spine_03.quaternion);
+  M.a.set(0,0,1).applyQuaternion(M.q); const trunkYaw = Math.atan2(M.a.x, M.a.z);
+  const level = M.q.clone().invert();
+  const want = new THREE.Quaternion().setFromEuler(new THREE.Euler(lp*.8+.06, mix(trunkYaw, ly, attention), -roll*.3, 'YXZ'));
+  want.premultiply(level);                                   // target for neck+head together
+  const half = new THREE.Quaternion().slerp(want, .45), w = .92*(1-(p.down || 0));
+  B.neck_01.quaternion.slerp(half, w);
+  B.head.quaternion.slerp(half.clone().invert().multiply(want), w);
+
+  p.wind.x = smooth(.5, 7, speed)*(p.down ? .4 : 1)+.06;
+  p.blob.material.opacity = .5*(1-smooth(.1, .5, lowestSole(p)));
+  p.blob.position.set(hips.position.x, .017, hips.position.z);
 }
 
-// Blend from the running skeleton, keeping the player track at ground
-// level. Timed from the source keys, so a backwards seek restores the pose.
-function specialPose(p,t) {
-  const {type,side=1} = p.motion;
-  const dt=t-p.motion.t;
-  if (!(dt>0) || (type!=='dive' && type!=='fall')) return;
-  const dive=type==='dive';
-  const u=smooth(0,dive?.62:.54,dt);
-  const tilt=u*1.52;
-  if (dive) {
-    const front=p.track[0].x<L/2 ? Math.PI/2 : -Math.PI/2;
-    p.root.rotation.y+=wrapAngle(front-p.root.rotation.y)*smooth(0,.15,dt);
+// A strike with foot "s": wind-up, plant, contact, follow-through. Angles in
+// radians at key moments, relative to the contact (seconds).
+const KICK = {
+  t:       [-.46, -.20, -.07,   0,   .11,  .30,  .52],
+  thigh:   [  .1,  .72,  .30, -.34, -1.32, -.95,  -.1],
+  knee:    [  .5, 1.62, 1.55,  .42,   .16,  .62,   .3],
+  foot:    [  .1,  .55,  .62,  .52,   .42,  .30,    0],
+  pelvis:  [   0, -.42, -.20,  .12,   .46,  .30,    0],
+  spine:   [   0,  .30,  .18, -.08,  -.34, -.22,    0],
+  lean:    [   0,  .08,  .10,  .04,  -.16, -.06,    0],
+};
+function kickPose(p, e, k, w, ball) {
+  const s = e.side > 0 ? 'l' : 'r', o = e.side > 0 ? 'r' : 'l', x = e.side > 0 ? 1 : -1, B = p.bones;
+  const at = key => { const T = KICK.t; let i = 1; while (i < T.length-1 && k > T[i]) i++; const u = smooth(T[i-1], T[i], k); return mix(KICK[key][i-1], KICK[key][i], u); };
+  const power = mix(.55, 1, smooth(8, 24, e.power));
+  B.pelvis.quaternion.slerp(M.r.setFromEuler(M.e.set(at('lean')*power, x*-at('pelvis')*power, x*.10)), w);
+  B.pelvis.position.x = mix(B.pelvis.position.x, -x*.07, w); B.pelvis.position.z = mix(B.pelvis.position.z, 0, w);
+  B.pelvis.position.y = mix(B.pelvis.position.y, .93, w);
+  towards(B.spine_01, w, .10, x*-at('spine')*.4*power, -x*.05); towards(B.spine_02, w, .08, x*-at('spine')*.4*power, -x*.05);
+  towards(B.spine_03, w, .06, x*-at('spine')*.4*power, 0);
+  towards(B['thigh_'+s], w, at('thigh')*power, 0, x*.10); towards(B['calf_'+s], w, at('knee')*mix(.8,1,power));
+  towards(B['foot_'+s], w, at('foot')); towards(B['ball_'+s], w, 0);
+  // Standing leg: planted beside the ball, the body passing over it.
+  const travel = clamp(-k*.9, -.30, .34);
+  reachLeg(p, o, new THREE.Vector3(-x*.10, p.rest.foot_l.y, travel), w); levelFoot(p, o, clamp(-k*.5,-.1,.5)*(k>.12?1:0)+(k>.12?(k-.12)*1.4:0), 0, w); towards(B['ball_'+o], w, 0);
+  // At contact the instep meets the ball itself.
+  const hit = w*(1-smooth(.0, .07, Math.abs(k)));
+  if (hit > 0) {
+    const g = p.root.scale.y, dx = e.ball.x-L/2-now.X, dz = W/2-e.ball.y-now.Z, a = p.root.rotation.y, c = Math.cos(a), n = Math.sin(a);
+    const lx = (dx*c-dz*n)/g, lz = (dx*n+dz*c)/g, aimed = wrapAngle(e.aim-a);
+    const target = new THREE.Vector3(lx-Math.sin(aimed)*.20, .115+(e.ball.z || 0)/g, lz-Math.cos(aimed)*.20);
+    reachLeg(p, s, target, hit); levelFoot(p, s, .42, aimed*.6, hit);
   }
-  p.hips.position.y=mix(p.hips.position.y,dive?.24:.2,u)+(dive?.25:.12)*Math.sin(Math.PI*u);
-  p.hips.rotation.set(dive?0:tilt,0,dive?-side*tilt:.24*u);
-  p.body.rotation.x=mix(p.body.rotation.x,dive?0:-.14,u);
-  p.body.rotation.z*=1-u;
-  p.head.rotation.x=mix(p.head.rotation.x,-.34,u);
-  p.legs.forEach((leg,i)=>{
-    const s=i*2-1;
-    leg.contact.visible=false;
-    leg.thigh.rotation.x=mix(leg.thigh.rotation.x,-.21-.15*s,u);
-    leg.thigh.rotation.z=mix(leg.thigh.rotation.z,.06*s,u);
-    leg.knee.rotation.x=mix(leg.knee.rotation.x,.55+.26*s,u);
-    leg.foot.rotation.x=mix(leg.foot.rotation.x,.34,u);
-    const arm=p.arms[i], v=smooth(0,.36,dt);
-    arm.upper.rotation.z=mix(arm.upper.rotation.z,s*(dive?2.78:1.75),v);
-    arm.upper.rotation.x=mix(arm.upper.rotation.x,dive?-.17:-.35,v);
-    arm.elbow.rotation.x=mix(arm.elbow.rotation.x,dive?-.17:-.61,v);
-  });
+  // Arms open for balance: the opposite one swings across as the leg comes through.
+  const swing = smooth(-.18, .14, k);
+  aim(p, 'upperarm_'+o, 'lowerarm_'+o, [-x*1, .12-.35*swing, mix(-.35, .75, swing)], w*mix(.6,1,power));
+  aim(p, 'lowerarm_'+o, 'hand_'+o, [-x*.8, .1, mix(.2, .9, swing)], w*.9);
+  aim(p, 'upperarm_'+s, 'lowerarm_'+s, [x*.8, -.45, mix(.45, -.7, swing)], w*mix(.6,1,power));
+  aim(p, 'lowerarm_'+s, 'hand_'+s, [x*.5, -.5, mix(.8, .0, swing)], w*.8);
+}
+
+// Dives and falls, timed from the replay's "motion" entries.
+function specialPose(p, t) {
+  const {type, side = 1} = p.motion, dt = t-p.motion.t, B = p.bones;
+  p.down = 0;
+  if (!(dt > 0) || (type !== 'dive' && type !== 'fall')) return;
+  const dive = type === 'dive', u = smooth(0, dive ? .62 : .54, dt), v = smooth(0, .34, dt);
+  p.down = u;
+  if (dive) {
+    const front = p.track[0].x < L/2 ? Math.PI/2 : -Math.PI/2;
+    p.root.rotation.y += wrapAngle(front-p.root.rotation.y)*smooth(0, .15, dt);
+  }
+  const tilt = 1.5*u, spring = Math.sin(Math.PI*clamp(dt/.62, 0, 1));
+  B.pelvis.quaternion.slerp(M.r.setFromEuler(M.e.set(dive ? .12 : tilt, 0, dive ? -side*tilt : .25*u, 'ZYX')), v);
+  B.pelvis.position.y = mix(B.pelvis.position.y, dive ? .17 : .16, u)+(dive ? .34 : .10)*spring;
+  for (const b of ['spine_01','spine_02','spine_03']) towards(B[b], u, dive ? -.04 : -.10, 0, dive ? side*.05 : 0);
+  towards(B.neck_01, u, dive ? .05 : -.25); towards(B.head, u, dive ? 0 : -.25, dive ? 0 : .5);
+  for (const s of 'lr') {
+    const x = s === 'l' ? 1 : -1, lower = x === side;
+    towards(B['thigh_'+s], u, dive ? (lower ? -.35 : -.85) : -.12-.2*x, 0, x*.12);
+    towards(B['calf_'+s], u, dive ? (lower ? .55 : 1.25) : .5+.35*x); towards(B['foot_'+s], u, .55);
+    if (dive) { aim(p,'upperarm_'+s,'lowerarm_'+s,[side*.35+x*.22, 1, .28],v); aim(p,'lowerarm_'+s,'hand_'+s,[side*.25+x*.05, 1, .30],v); }
+    else { aim(p,'upperarm_'+s,'lowerarm_'+s,[x*.8, .55, .45],v); aim(p,'lowerarm_'+s,'hand_'+s,[-x*.2, .9, .3],v); }
+  }
 }
 
 // Pre-integrate world rotations at sample boundaries for reversible scrubbing.

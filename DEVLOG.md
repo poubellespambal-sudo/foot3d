@@ -49,3 +49,13 @@ The original import kept 16 of 46 ball positions on the counter-attack, moving t
 ## 2026-12-20 - Camera tracking in the editor
 
 The editor can now propagate a manual calibration through a moving shot. The browser analyses the local video and stores only landmark coordinates and timing. A second calibration can recover another shot after a cut. The synthetic browser test measures projected positions on the pitch while players move independently of the camera. Real match validation remains open.
+
+## 2026-12-21 — A new graphics engine
+
+- Goal: get close to a football video game. Looked at Unreal Engine first, and stayed with three.js: Unreal needs a powerful graphics card, a multi-gigabyte install, and would have cut the link with the editor and the web page. Most of what makes a game look real is the models, the animation and the light, and those work in a browser.
+- Characters from MakeHuman, clothes draped with Blender's cloth simulation, running from the CMU motion-capture database (see `engine/assets/README.md`).
+- The CMU recordings used here contain no football kick: the strike is posed by hand, with inverse kinematics to put the foot on the ball.
+- Bug found: captured runners limped slightly after being cut into loops. Averaging each step with its mirror image fixed it.
+- Bug found: ambient occlusion drew dark bands on the pitch, because it read the depth between two pixels. Reading exactly one pixel, and using that pixel's position, fixed it.
+- Not measured yet: speed on a real graphics card. Everything was checked with software rendering.
+- Next: watch the three France–Spain actions in the new engine, then record the first video.

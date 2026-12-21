@@ -111,6 +111,12 @@ pre{overflow:auto;max-height:340px;font:13px/1.45 ui-monospace,Menlo,monospace;m
       <button type="button" id="tNum" aria-pressed="true">Numéros</button>
       <button type="button" id="tVert" aria-pressed="false">Format 9:16</button>
     </div>
+    <label>Qualité
+      <select id="quality">
+        <option value="auto">Auto</option><option value="low">Légère</option>
+        <option value="medium">Moyenne</option><option value="high">Haute</option><option value="ultra">Ultra</option>
+      </select>
+    </label>
     <label class="file">Ouvrir un replay.json<input id="file" type="file" accept=".json,application/json"></label>
   </div>
   <p id="err" role="alert"></p>
@@ -131,32 +137,32 @@ pre{overflow:auto;max-height:340px;font:13px/1.45 ui-monospace,Menlo,monospace;m
 __REPLAY_JSON__
 </script>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="vendor/three.js"></script>
+<script src="assets/players.js"></script>
 <script>
 {
 /* include: primitives.js */
 // ============================================================
-// 2. RENDERER — created once. Tone mapping (ACES, like in films and games)
-//    and soft shadows are what make the scene look "lit" instead of flat.
+// 2. RENDERER — created once. The picture is drawn in high dynamic range,
+//    then post.js applies the camera effects and the tone mapping.
 // ============================================================
 /* include: config.js */
 function initRenderer() {
   try {
-    return new THREE.WebGLRenderer({antialias:true});
+    return new THREE.WebGLRenderer({antialias:false, powerPreference:'high-performance'});
   } catch (error) {
     $('loading').textContent = window.THREE
       ? 'WebGL indisponible. Vérifie que l’accélération graphique est activée.'
-      : 'Three.js n’a pas pu être chargé. Vérifie ta connexion ou utilise la version hors ligne.';
+      : 'Three.js n’a pas pu être chargé : garde le dossier « vendor » à côté de la page.';
     throw error;
   }
 }
 const renderer = initRenderer();
-renderer.setPixelRatio(Math.min(devicePixelRatio, ART.pixelRatioCap));
-renderer.outputEncoding = THREE.sRGBEncoding;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.6;
+renderer.info.autoReset = false;            // count the draw calls of all the passes together
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 stage.prepend(renderer.domElement);
 const ANISO = renderer.capabilities.getMaxAnisotropy();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.3, 1500);
@@ -218,50 +224,21 @@ let L = 105, W = 68;
 const toWorld = (x, y, z = 0) => new THREE.Vector3(x - L / 2, z, W / 2 - y);
 
 
+/* include: environment.js */
 /* include: pitch.js */
-
-function buildGoal(gx) {
-  const g = new THREE.Group();
-  const dir = gx === 0 ? -1 : 1;              // the net goes outside the pitch
-  const post = new THREE.MeshStandardMaterial({ color: C('#ffffff'), roughness: 0.4 });
-  const cy = W / 2, R = 0.06, H = 2.44, HALF = 3.66, D = 2;
-  const cyl = (len, x, y, z, rot) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, len, 12), post);
-    m.position.copy(toWorld(x, y, z)); if (rot) m.rotation[rot] = Math.PI / 2;
-    m.castShadow = true; g.add(m);
-  };
-  cyl(H, gx, cy - HALF, H / 2); cyl(H, gx, cy + HALF, H / 2);
-  cyl(2 * HALF, gx, cy, H, 'x');
-  // Net: a grid texture (about 14 cm cells) on four see-through planes.
-  const netTex = canvasTex(64, 64, g2 => {
-    g2.strokeStyle = 'rgba(255,255,255,.9)'; g2.lineWidth = 3; g2.strokeRect(0, 0, 64, 64);
-  });
-  netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
-  const netMat = (rx, ry) => {
-    const t = netTex.clone(); t.needsUpdate = true; t.repeat.set(Math.round(rx * 7), Math.round(ry * 7));
-    return new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
-  };
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(2 * HALF, H), netMat(2 * HALF, H));
-  back.rotation.y = Math.PI / 2; back.position.copy(toWorld(gx + dir * D, cy, H / 2));
-  const top = flat(new THREE.Mesh(new THREE.PlaneGeometry(D, 2 * HALF), netMat(D, 2 * HALF)));
-  top.position.copy(toWorld(gx + dir * D / 2, cy, H));
-  g.add(back, top);
-  for (const y of [cy - HALF, cy + HALF]) {
-    const side = new THREE.Mesh(new THREE.PlaneGeometry(D, H), netMat(D, H));
-    side.position.copy(toWorld(gx + dir * D / 2, y, H / 2));
-    g.add(side);
-  }
-  return g;
-}
+/* include: goal.js */
 
 /* include: stadium.js */
 
 // ============================================================
 /* include: squads.js */
 /* include: portrait.js */
-/* include: hair.js */
+/* include: assets.js */
+/* include: kit.js */
 /* include: athlete.js */
 /* include: motion.js */
+/* include: crowd.js */
+/* include: post.js */
 
 // Text on a sprite (always faces the camera).
 function textSprite(text, bg, fg = '#fff', big = false) {
@@ -274,15 +251,23 @@ function textSprite(text, bg, fg = '#fff', big = false) {
     g.fillStyle = fg; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(text, w / 2, h / 2 + 2);
   });
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, toneMapped: false }));
+  s.layers.set(1);                          // drawn after the camera effects
   s.userData.aspect = w / h;
   s.renderOrder = 20;
   return s;
 }
 // Keep labels readable from far away: grow them with the camera distance.
-function sizeLabel(s, base) {
+// Called once the camera is in place for this frame.
+const sizeLabel = (s, base) => { s.userData.base = base; };
+function sizeLabels() {
+  R.ctx.group.traverse(resizeLabel);
+  R.actors.forEach(a => resizeLabel(a.tag));
+}
+function resizeLabel(s) {
+  if (!s.userData.base) return;
   const d = camera.position.distanceTo(s.getWorldPosition(tmpV));
-  const k = base * clamp(d / 45, 0.55, 6);
+  const k = s.userData.base * clamp(d * Math.tan(camera.fov * DEG / 2) / 10, 0.05, 6);
   s.scale.set(k * s.userData.aspect, k, 1);
 }
 const tmpV = new THREE.Vector3();
@@ -301,7 +286,7 @@ const tmpV = new THREE.Vector3();
 // ============================================================
 let R = null;   // everything that belongs to the current replay
 
-function load(data) {
+function load(data, at = 0) {
   const previous = R;
   L = data.meta?.pitch?.length || 105;
   W = data.meta?.pitch?.width || 68;
@@ -311,11 +296,11 @@ function load(data) {
     home: { name: 'Domicile', color: '#1f4ed8', ...data.teams?.home },
     away: { name: 'Extérieur', color: '#dc2626', ...data.teams?.away },
   };
-  addLights(scene);
+  const lights = addLights(scene);
   const stadium = new THREE.Group();
-  buildPitch(stadium); buildStadium(stadium, teams);
-  const blades = buildBlades();
-  stadium.add(blades);
+  const nets = buildPitch(stadium), arena = buildStadium(stadium, teams);
+  const blades = buildBlades(), crowd = buildCrowd(teams);
+  stadium.add(blades.mesh, crowd.mesh);
   scene.add(stadium);
 
   // A winger can start closer to the opposing goal than his own keeper.
@@ -377,14 +362,16 @@ function load(data) {
   // Ball, its glowing trail when it flies, and the "on the ball" ring.
   const finisher = detectKicks(actors,tracks.ball);
   prepareRoll(tracks.ball);
+  actors.forEach(a => prepareMotion(a, tracks.ball));
+  netHits(nets, tracks.ball);
   const BR = ART.ballRadius;
   const ballShadow = flat(new THREE.Mesh(new THREE.PlaneGeometry(.56,.56),
     new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false})));
   scene.add(ballShadow);
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(BR, 32, 20), new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.45 }));
-  ball.castShadow = true;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(BR, 48, 32), new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.36 }));
+  ball.castShadow = ball.receiveShadow = true;
   const trail = [];
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 48; i++) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: C('#fff1b8'), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
     trail.push(s); scene.add(s);
   }
@@ -410,7 +397,9 @@ function load(data) {
 
   if (previous) dispose(previous.scene);
   R = { data, tracks, scene, teams, goals, actors, ball, BR, trail, carrier, ctx, updaters,
-        attackDir: goalSide === 'right' ? 1 : -1, gkId, duration: tracks.duration, ballPos: new THREE.Vector3(), ballShadow, blades };
+        attackDir: goalSide === 'right' ? 1 : -1, gkId, duration: tracks.duration, ballPos: new THREE.Vector3(), ballShadow, blades,
+        lights, nets, arena, crowd };
+  applyQuality();
 
   // UI that depends on the replay.
   $('title').textContent = data.meta?.title || 'Replay 3D';
@@ -427,12 +416,13 @@ function load(data) {
   showNumbers = data.meta?.numbers !== false;
   $('tNum').setAttribute('aria-pressed',String(showNumbers));
   timeEl.max = R.duration;
-  seek(0);
+  seek(at);
 }
 
-function dispose(scene) {
+const dispose = scene => disposeTree(scene);
+function disposeTree(scene) {
   const resources = new Set();
-  const shared = new Set([ballTex,glowTex,blobTex,dashTex]);
+  const shared = new Set([ballTex,glowTex,blobTex,dashTex,netTex,noiseTex,bladeTex,knitTex,nightEnv,fanAtlas?.colour,fanAtlas?.mask,...Object.values(BODY.textures)]);
   scene.traverse(o => {
     if (o.geometry) resources.add(o.geometry);
     if (o.skeleton) resources.add(o.skeleton);
@@ -455,6 +445,8 @@ function updateScene(t) {
   const { actors, tracks, ball, BR, ballPos } = R;
   const b = sampleAt(tracks.ball, t, ['x', 'y', 'z'], ['z'], sb);
   ballPos.copy(toWorld(b.x, b.y, Math.max(0, b.z) + BR));
+  worldTime.value = t;
+  R.crowd.update(t); R.arena.scroll(t); updateNets(t);
 
   const studio = camMode === 'model';
   R.ball.visible = R.ballShadow.visible = R.ctx.group.visible = !studio;
@@ -482,11 +474,11 @@ function updateScene(t) {
   R.trail.forEach((s, i) => {
     s.visible = showTrail;
     if (!showTrail) return;
-    const q = sampleAt(R.tracks.ball, t - (i + 1) * 0.025, ['x', 'y', 'z'], ['z'], {});
+    const q = sampleAt(R.tracks.ball, t - (i + 1) * 0.0085, ['x', 'y', 'z'], ['z'], {});
     s.position.copy(toWorld(q.x, q.y, Math.max(0, q.z) + BR));
     const k = 1 - i / R.trail.length;
     s.scale.setScalar(BR * 4.5 * k);
-    s.material.opacity = .28 * k;
+    s.material.opacity = .075 * k;
   });
 
   // Ring under the player who has the ball (closest, within 1.3 m, ball low).
@@ -508,6 +500,7 @@ function updateScene(t) {
   const h = done.filter(g => g.team === 'home').length;
   const [h0, a0] = R.data.meta?.score || [0, 0];   // score before the action
   scoreEl.textContent = `${h0 + h} – ${a0 + done.length - h}`;
+  R.arena.setScreen(scoreEl.textContent);
   goalEl.classList.toggle('show', done.some(g => t - g.t < 1.8));
   clockEl.textContent = `${t.toFixed(1).replace('.', ',')} s`;
 }
@@ -591,13 +584,17 @@ $('file').addEventListener('change', async e => {
 
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h) return;
+  renderer.setPixelRatio(pixelRatio());
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   dirty = firstFrame = true;
 }
 new ResizeObserver(resize).observe(stage);
 
-let dirty = true;
+let dirty = true, manualClock = false;
+/* include: quality.js */
+$('quality').addEventListener('change', e => setQuality(e.target.value));
 $('framing').addEventListener('change', () => { dirty = firstFrame = true; });
 $('angle').addEventListener('change', () => { dirty = firstFrame = true; });
 $('subject').addEventListener('change', () => { dirty = firstFrame = true; });
@@ -622,14 +619,17 @@ function step(dt) {
   badgeEl.classList.toggle('show', showAnno && (frozen || !!slowNow));
   updateScene(t);
   dirty = updateCamera(dt);
-  renderer.render(R.scene, camera);
+  sizeLabels();
+  fitShadows();
+  post.render(R.scene, camera, lensBlur(), t);
 }
 
-let prev = performance.now(), manualClock = false;
+let prev = performance.now();
 function loop(now) {
   if (manualClock) return;                 // the exporter drives step() itself
   const dt = Math.min(0.1, (now - prev) / 1000);
   prev = now;
+  watchPace(dt);
   if (dirty || playing) step(dt);
   requestAnimationFrame(loop);
 }
@@ -638,10 +638,10 @@ function loop(now) {
 // frame by frame at a fixed step, so a slow computer still gives a smooth video.
 window.foot3d = {
   startExport() {
-    manualClock = true;
-    renderer.setPixelRatio(devicePixelRatio);   // full 1080x1920, not capped
+    manualClock = true;                         // also lifts the limit on the picture size
     resize();
   },
+  setQuality: choice => setQuality(choice, false),
   step, seek, setPlaying, setCam,
   get playing() { return playing; },
 };
@@ -651,13 +651,17 @@ const fontsReady = Promise.race([
   Promise.all([document.fonts.load('800 40px "Barlow Condensed"'), document.fonts.load('700 40px "Barlow Condensed"')]),
   new Promise(r => setTimeout(r, 2500)),
 ]);
-fontsReady.catch(() => {}).then(() => {
+Promise.all([loadPlayerAssets(), fontsReady.catch(() => {})]).then(() => {
   const text = $('replay').textContent;
+  setQuality(qualityChoice, false);
   $('src').textContent = text.trim();
   load(JSON.parse(text));
   $('loading').remove();
   resize();
   requestAnimationFrame(loop);
+}).catch(error => {
+  $('loading').textContent = `La scène n'a pas pu être chargée : ${error.message}`;
+  throw error;
 });
 }
 </script>
