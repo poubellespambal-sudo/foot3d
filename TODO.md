@@ -7,7 +7,8 @@
 - [ ] Refine facial likeness and hair; the shirt and shorts can still intersect in extreme poses.
 - [ ] Measure frame times at each quality level on real graphics cards, then tune the automatic choice in `quality.js`.
 - [ ] Check the Dembélé–Barcola sequence and the build-up before Porro against the source before quoting distances or pass counts.
-- [ ] Capture or find a real kick recording to replace the hand-posed strike.
+- [x] Replace the hand-posed strike with a real kick recording (CMU trial 11_01).
+- [ ] Add a second captured strike (trials 10_01 to 10_06) so that two shots do not look identical, and a captured short pass.
 - [ ] Test several replays and check what the field camera hides.
 - [x] Preserve recorded ball samples, player positions and camera calibration on JSON round trips.
 - [x] Track camera motion locally, highlight missing intervals and store tracked views in the project.

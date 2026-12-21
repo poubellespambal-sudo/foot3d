@@ -96,7 +96,7 @@ const flat = m => { m.rotation.x = -Math.PI / 2; return m; };
 // Distances in metres, times in replay seconds.
 const ART = Object.freeze({
   maxCadence: 2.35,                                  // complete strides / second
-  kickLead: 0.46, kickFollow: 0.52, kickRange: 1.18,
+  strikePower: 15, kickLead: 0.46, kickFollow: 0.52, kickRange: 1.18,
   ballRadius: 0.11,
 });
 
@@ -748,7 +748,8 @@ function detectKicks(actors, ball) {
 // the slider back always gives the same pose. Three layers:
 //   1. a timeline per player, computed once: smoothed speed, heading, lean, stride phase;
 //   2. motion-capture cycles (walk, jog, run, sprint, back, side) mixed by speed and direction;
-//   3. poses for what the captures don't contain: kicks, dives, falls, looking at the ball.
+//   3. a captured strike for shots and long balls;
+//   4. poses for what the captures don't contain: short passes, dives, falls, looking at the ball.
 const GRID = 1 / 60;
 // Stride length (metres for two steps) by speed, in line with real runners.
 const STRIDE = [[0, .8], [1, 1.2], [2.6, 2.05], [3.8, 2.65], [5, 3.2], [7, 3.95], [9.5, 4.6]];
@@ -798,6 +799,14 @@ function prepareMotion(p, ball) {
     const stride = mix(Math.min(1.45, .78+.2*speed[i]), table(STRIDE, speed[i]), forward*forward);
     phase[i] = phase[i-1]+Math.min(ART.maxCadence, speed[i]/stride)*GRID;
   }
+  // Arrive at a strike on the right foot: shift the stride a little over the
+  // two seconds before it, so the run blends into the captured run-up.
+  for (const e of p.kicks) if (isStrike(e)) {
+    const at = clamp(Math.round((e.t-.55-t0)/GRID), 0, n-1), want = e.side > 0 ? 0 : .5;
+    let gap = want-(phase[at]+p.offset); gap -= Math.round(gap);
+    for (let i = 0; i < n; i++) phase[i] += gap*smooth(e.t-2.5, e.t-.6, t0+i*GRID);
+  }
+  for (const e of p.kicks) if (isStrike(e)) meetBall(e, {t0, n, X, Z, vx, vz});
   p.line = {t0, n, X, Z, vx, vz, ax, az, speed, heading, phase, gaze};
 }
 function lineAt(line, t, out) {
@@ -900,10 +909,12 @@ function posePlayer(p, t, ball) {
   if (!p.legLength) p.legLength = [p.rest.thigh_l.distanceTo(p.rest.calf_l), p.rest.calf_l.distanceTo(p.rest.foot_l)];
   lineAt(p.line, t, now);
   const {speed} = now, B = p.bones, scale = p.root.scale.y;
-  const event = p.kicks.find(e => t >= e.t-ART.kickLead && t <= e.t+ART.kickFollow), k = event ? t-event.t : 0;
-  const kick = event ? smooth(-ART.kickLead, -.16, k)*(1-smooth(.2, ART.kickFollow, k)) : 0;
+  let event, kick = 0;                                      // the kick that matters most right now
+  for (const e of p.kicks) { const w = kickWeight(e, t-e.t); if (w > kick) { kick = w; event = e; } }
+  const k = event ? t-event.t : 0, strike = event && isStrike(event);
   let heading = now.heading;
-  if (event) heading += wrapAngle(event.facing-heading)*kick;
+  if (event && !strike) heading += wrapAngle(event.facing-heading)*kick;
+  strikePath(p, t);
   p.root.position.set(now.X, 0, now.Z);
   p.root.rotation.set(0, heading, 0);
 
@@ -954,7 +965,8 @@ function posePlayer(p, t, ball) {
       aim(p, 'lowerarm_'+s, 'hand_'+s, [x*.12, -.12, 1], ready*.9);
     }
   }
-  if (event) kickPose(p, event, k, kick, ball);
+  if (strike) strikePose(p, event, k, kick);
+  else if (event) kickPose(p, event, k, kick, ball);
   if (p.guard) {
     const g = p.guard, u = smooth(-.42, -.02, t-g.t)*(1-smooth(.12, .7, t-g.t));
     if (u > 0) {
@@ -965,7 +977,7 @@ function posePlayer(p, t, ball) {
 
   // 4. Plant the feet: never through the pitch, never floating when walking.
   const low = lowestSole(p), flight = .05*smooth(2, 4.5, speed);
-  hips.position.y -= low < 0 ? low : Math.max(0, low-flight);
+  hips.position.y -= low < 0 ? low : Math.max(0, low-flight)*(strike ? 1-kick : 1);
   if (p.motion) specialPose(p, t);
 
   // 5. Eyes on the ball, within what a neck can do.
@@ -987,7 +999,65 @@ function posePlayer(p, t, ball) {
   p.blob.position.set(hips.position.x, .017, hips.position.z);
 }
 
-// A strike with foot "s": wind-up, plant, contact, follow-through. Angles in
+// Shots and long balls replay a real strike. The clip is stored around the ball
+// (see engine/assets/src/strike.py), so the whole body follows the capture, feet
+// included: the planted foot does not slide. The recorded shot is right-footed;
+// the left foot mirrors it.
+const isStrike = e => e.power >= ART.strikePower;
+const kickWeight = (e, k) => isStrike(e)
+  ? smooth(-.86, -.50, k)*(1-smooth(.45, .95, k))
+  : smooth(-ART.kickLead, -.16, k)*(1-smooth(.2, ART.kickFollow, k));
+const STRIKE = {a: new THREE.Quaternion(), b: new THREE.Quaternion(), up: new THREE.Vector3(0,1,0), from: -.55, to: .36};
+const strikeFrame = k => { const c = BODY.clips.strike, f = clamp((k-c.t0)*c.fps, 0, c.n-1.001); return [c, Math.floor(f), f-Math.floor(f)]; };
+
+// Where the captured hips stand on the pitch, k seconds from the contact.
+function strikeHips(e, k) {
+  const [c, i, u] = strikeFrame(k), h = j => mix(c.h[3*i+j], c.h[3*i+3+j], u);
+  const x = h(0)*(e.side > 0 ? -1 : 1), z = h(2), cs = Math.cos(e.aim), sn = Math.sin(e.aim);
+  // A sprinter arrives faster than the recorded player: lengthen the last
+  // stride, up to the moment the foot is planted (-0.16 s).
+  const before = Math.max(0, -.16-k), run = before*before/(before+.05);
+  return {x: e.ball.x-L/2+x*cs+z*sn-(e.push?.x || 0)*run, z: W/2-e.ball.y+z*cs-x*sn-(e.push?.z || 0)*run};
+}
+// Prepare the link between the recorded path and the strike.
+function meetBall(e, line) {
+  const at = k => { const f = clamp((e.t+k-line.t0)/GRID, 0, line.n-1), i = Math.min(line.n-2, Math.floor(f)); return n => mix(line[n][i], line[n][i+1], f-i); };
+  const a = at(STRIKE.from), b = at(STRIKE.to), p = strikeHips(e, STRIKE.from-.05), q = strikeHips(e, STRIKE.from+.05);
+  let x = a('vx')-(q.x-p.x)/.1, z = a('vz')-(q.z-p.z)/.1; const extra = Math.hypot(x, z), most = Math.min(1, 5.5/Math.max(extra, .01));
+  e.push = {x: x*most, z: z*most};
+  const start = strikeHips(e, STRIKE.from), end = strikeHips(e, STRIKE.to);
+  e.gapIn = {x: start.x-a('X'), z: start.z-a('Z')}; e.gapOut = {x: end.x-b('X'), z: end.z-b('Z')};
+  const go = Math.min(1, 4/Math.max(.01, Math.hypot(b('vx'), b('vz')))); e.leave = {x: b('vx')*go, z: b('vz')*go};
+}
+// The recorded path passes near the ball, the strike exactly at it. Spread the
+// difference over the seconds before and after, so nobody slides into place.
+function strikePath(p, t) {
+  let near = null;
+  for (const e of p.kicks) if (isStrike(e) && (!near || Math.abs(t-e.t) < Math.abs(t-near.t))) near = e;
+  if (!near) return;
+  const e = near, k = t-e.t;
+  if (k >= STRIKE.from && k <= STRIKE.to) { const h = strikeHips(e, k); now.X = h.x; now.Z = h.z; return; }
+  const others = p.kicks.filter(o => o !== e && isStrike(o)).map(o => Math.abs(o.t-e.t)/2), room = Math.min(2.4, ...others);
+  const w = k < 0 ? smooth(-room, STRIKE.from, k) : 1-smooth(STRIKE.to, room, k), gap = k < 0 ? e.gapIn : e.gapOut;
+  now.X += gap.x*w; now.Z += gap.z*w;
+  // After the shot, speed picks up again instead of jumping back.
+  const since = k-STRIKE.to, lag = k > 0 ? since*(1-smooth(0, .7, since)) : 0;
+  now.X -= e.leave.x*lag; now.Z -= e.leave.z*lag;
+}
+function strikePose(p, e, k, w) {
+  const [c, i, u] = strikeFrame(k), n = BODY.bones.length, B = p.bones, mirror = e.side > 0, {a, b} = STRIKE, hips = B.pelvis.position;
+  hips.x *= 1-w; hips.z *= 1-w; hips.y = mix(hips.y, mix(c.h[3*i+1], c.h[3*i+4], u), w);
+  BODY.bones.forEach(([name], j) => {
+    if (name === 'neck_01' || name === 'head') return;     // the eyes stay on the ball
+    const s = mirror ? MIRROR[j] : j;
+    a.fromArray(c.q, 4*(i*n+s)).slerp(b.fromArray(c.q, 4*((i+1)*n+s)), u).normalize();
+    if (mirror) { a.y = -a.y; a.z = -a.z; }
+    if (name === 'pelvis') a.premultiply(b.setFromAxisAngle(STRIKE.up, e.aim-p.root.rotation.y));
+    B[name].quaternion.slerp(a, w);
+  });
+}
+
+// A pass with foot "s": wind-up, plant, contact, follow-through. Angles in
 // radians at key moments, relative to the contact (seconds).
 const KICK = {
   t:       [-.46, -.20, -.07,   0,   .11,  .30,  .52],

@@ -3,7 +3,8 @@
 ## 2026-12-21
 
 - Replaced the procedural players with real human models: 25 stylised France and Spain heads, 10 generic ones, simulated cloth, printed kits, real hair, beards and skin.
-- Running, walking and side steps now come from motion capture. New kick, dive and fall poses.
+- Running, walking and side steps now come from motion capture. New short-pass, dive and fall poses.
+- Shots and long balls now replay a real strike from motion capture: run-up, planted foot, contact and follow-through.
 - New stadium with stepped stands, a roof, LED boards, giant screens and an animated crowd that celebrates goals.
 - New pitch with sharp lines at any distance, view-dependent mowing stripes and denser 3D grass. The net moves when the ball hits it.
 - Added ambient occlusion, depth of field, bloom and sharper shadows, with a **Qualité** menu (automatic by default).

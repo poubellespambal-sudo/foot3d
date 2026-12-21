@@ -1,7 +1,7 @@
 // Distances in metres, times in replay seconds.
 const ART = Object.freeze({
   maxCadence: 2.35,                                  // complete strides / second
-  kickLead: 0.46, kickFollow: 0.52, kickRange: 1.18,
+  strikePower: 15, kickLead: 0.46, kickFollow: 0.52, kickRange: 1.18,
   ballRadius: 0.11,
 });
 

@@ -54,7 +54,7 @@ The editor can now propagate a manual calibration through a moving shot. The bro
 
 - Goal: get close to a football video game. Looked at Unreal Engine first, and stayed with three.js: Unreal needs a powerful graphics card, a multi-gigabyte install, and would have cut the link with the editor and the web page. Most of what makes a game look real is the models, the animation and the light, and those work in a browser.
 - Characters from MakeHuman, clothes draped with Blender's cloth simulation, running from the CMU motion-capture database (see `engine/assets/README.md`).
-- The CMU recordings used here contain no football kick: the strike is posed by hand, with inverse kinematics to put the foot on the ball.
+- The dm_control copy of the CMU database contains no football kick, so the first strike was posed by hand. The original database does have some: trial 11_01 now drives shots and long balls. Storing it relative to the ball was the key: the foot meets the ball by construction, and the planted foot stays still.
 - Bug found: captured runners limped slightly after being cut into loops. Averaging each step with its mirror image fixed it.
 - Bug found: ambient occlusion drew dark bands on the pitch, because it read the depth between two pixels. Reading exactly one pixel, and using that pixel's position, fixed it.
 - Not measured yet: speed on a real graphics card. Everything was checked with software rendering.

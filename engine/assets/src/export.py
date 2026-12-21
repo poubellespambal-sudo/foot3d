@@ -614,15 +614,19 @@ for i, (n, (pr, sk, st)) in enumerate(FACES.items()):
 print("heads", len(META["heads"]), "head verts", len(hs), {k: len(x[1]) for k, x in HAIR.items()})
 # ---------------------------------------------------------------- motion
 cl = pickle.load(open(paths.WORK / "clips.pkl", "rb"))
+cl["strike"] = pickle.load(open(paths.WORK / "strike.pkl", "rb"))
 PAR = {b: p for b, p, _ in META["bones"]}
 META["clips"] = {}
 for k, c in cl.items():
     loc = np.stack([((c["q"][PAR[b]].inv() * c["q"][b]) if PAR[b] else c["q"][b]).as_quat() for b in rig.BONES], 1)
-    for i in range(1, 32):
+    for i in range(1, len(loc)):
         loc[i] *= np.sign((loc[i] * loc[i - 1]).sum(1, keepdims=True))
     put(f"clip.{k}.q", np.round(loc * 32767).astype(np.int16))
     put(f"clip.{k}.h", c["h"].astype(np.float32))
-    META["clips"][k] = dict(stride=round(float(c["stride"]), 3), speed=round(float(c["speed"]), 3))
+    if "fps" in c:  # played once, by time
+        META["clips"][k] = dict(t0=c["t0"], fps=c["fps"], n=len(loc))
+    else:  # a loop, played by distance run
+        META["clips"][k] = dict(stride=round(float(c["stride"]), 3), speed=round(float(c["speed"]), 3))
 blob, META["arrays"], o = b"", {}, 0
 T = {"float32": "f4", "int16": "i2", "int8": "i1", "uint8": "u1", "uint16": "u2", "uint32": "u4"}
 chunks = []
