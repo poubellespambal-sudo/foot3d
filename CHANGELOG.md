@@ -1,5 +1,9 @@
 # Foot3D — Changelog
 
+## 2026-12-22
+
+- Added a film-quality render with Blender (`render/`): one command computes a 1080×1920 video of any replay, from a slow-motion camera around a strike or from the engine's cameras. No graphics card needed.
+
 ## 2026-12-21
 
 - Replaced the procedural players with real human models: 25 stylised France and Spain heads, 10 generic ones, simulated cloth, printed kits, real hair, beards and skin.

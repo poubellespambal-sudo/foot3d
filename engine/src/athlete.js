@@ -199,7 +199,9 @@ function makePlayer(kit, rand, number, keeper) {
   setDetail(0);
   if (model) root.scale.set(model.width * .5 + model.height / 364, model.height / 182, model.width * .5 + model.height / 364);
   else root.scale.setScalar(keeper ? 1.035 : .965 + rand() * .06);
-  return {root, bones, rest, meshes, setDetail, keeper, wind, blob: shadow, offset: rand(), kicks: [], look: {yaw: 0, pitch: 0}};
+  // The colours, for the final render in Blender (render/).
+  const looks = {skin: target.toArray(), dark: !!head.dark, hair: hairColour.toArray(), cut, beard, scalp, trim: trim.toArray()};
+  return {root, bones, rest, meshes, looks, setDetail, keeper, wind, blob: shadow, offset: rand(), kicks: [], look: {yaw: 0, pitch: 0}};
 }
 
 // Match the squads' portraits (portrait.js) with the simplified looks above.

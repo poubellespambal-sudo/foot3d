@@ -44,6 +44,10 @@ The picture goes through `post.js`: the scene is drawn with values brighter than
 
 `tests/viewer.cjs` instruments an in-memory copy of the offline build. It checks the pose after seeking back, foot contact, the strikes, the five cameras, the score, playback effects, portrait mode and reloading. Software rendering catches WebGL errors; it does not tell how smooth it will be on a given GPU.
 
+## The final render
+
+`render/` turns a replay into a film with Blender. It does not have its own animation: `render/page_export.js` runs inside the engine page and hands over the camera and the position of every vertex, picture by picture. A change of pose or camera in the engine therefore shows in both. Details in [render/README.md](render/README.md).
+
 ## The manual editor
 
 `editor/template.html` is one page with no library. `editor/build.py` embeds the viewer (`assemble()` in `engine/build.py`, placeholder left in) as a JavaScript string, so "Voir en 3D" runs the real engine in an `iframe` on the current export.

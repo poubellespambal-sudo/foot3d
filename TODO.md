@@ -13,3 +13,6 @@
 - [x] Preserve recorded ball samples, player positions and camera calibration on JSON round trips.
 - [x] Track camera motion locally, highlight missing intervals and store tracked views in the project.
 - [ ] Measure drift on real broadcast footage with fast pans, zooms, close-ups and hard cuts. Check accuracy against manually placed pitch landmarks.
+- [ ] Blender render: draw the captions, arrows, zones and score over the pictures, with the same camera.
+- [ ] Blender render: describe a whole video as a list of shots, and join them.
+- [ ] Blender render: moving LED boards, and motion blur of the camera itself in fast pans.

@@ -1361,7 +1361,9 @@ function makePlayer(kit, rand, number, keeper) {
   setDetail(0);
   if (model) root.scale.set(model.width * .5 + model.height / 364, model.height / 182, model.width * .5 + model.height / 364);
   else root.scale.setScalar(keeper ? 1.035 : .965 + rand() * .06);
-  return {root, bones, rest, meshes, setDetail, keeper, wind, blob: shadow, offset: rand(), kicks: [], look: {yaw: 0, pitch: 0}};
+  // The colours, for the final render in Blender (render/).
+  const looks = {skin: target.toArray(), dark: !!head.dark, hair: hairColour.toArray(), cut, beard, scalp, trim: trim.toArray()};
+  return {root, bones, rest, meshes, looks, setDetail, keeper, wind, blob: shadow, offset: rand(), kicks: [], look: {yaw: 0, pitch: 0}};
 }
 
 // Match the squads' portraits (portrait.js) with the simplified looks above.
@@ -1815,7 +1817,20 @@ function rollAt(mesh,track,t) {
 // pitch. The pictures are taken once, at start-up, in several poses. Then each
 // spectator is a single rectangle, so the whole stadium is one drawing order.
 const FAN = {cols: 8, rows: 4, w: 128, h: 192};
+const FAN_KIT = {shirt: '#ececec', trim: '#e2e2e2', shorts: '#2b3345', socks: '#2b3345', shortsTrim: '#2b3345'};
 let fanAtlas = null;
+
+// Four poses: arms down, clapping, one arm up, both arms up.
+function poseFan(p, person, pose) {
+  Object.values(p.bones).forEach(b => b.quaternion.identity()); p.bones.pelvis.position.copy(p.rest.pelvis);
+  p.root.rotation.y = (person%4-1.5)*.16;
+  for (const s of 'lr') {
+    const x = s === 'l' ? 1 : -1, up = pose === 3 || (pose === 2 && x > 0);
+    aim(p, 'upperarm_'+s, 'lowerarm_'+s, up ? [x*.5, 1, .25] : pose === 1 ? [x*.35, -.7, .55] : [x*.22, -1, .06], 1);
+    aim(p, 'lowerarm_'+s, 'hand_'+s, up ? [x*.12, 1, .2] : pose === 1 ? [-x*.55, .35, .7] : [-x*.10, -1, .35], 1);
+  }
+  p.root.updateMatrixWorld(true);
+}
 
 function photographFans() {
   if (fanAtlas) return fanAtlas;
@@ -1831,18 +1846,11 @@ function photographFans() {
   renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = false; renderer.setClearColor('#6b6f78', 0);
   for (const t of [colour, mask]) { renderer.setRenderTarget(t); renderer.clear(); }
   for (let person = 0; person < FAN.rows*2; person++) {
-    const p = makePlayer({shirt: '#ececec', trim: '#e2e2e2', shorts: '#2b3345', socks: '#2b3345', shortsTrim: '#2b3345'}, rand, '', false);
+    const p = makePlayer(FAN_KIT, rand, '', false);
     p.setDetail(1); p.root.scale.setScalar(1); p.blob.visible = false; scene.add(p.root);
     p.root.traverse(o => { o.castShadow = o.receiveShadow = false; });
-    for (let pose = 0; pose < 4; pose++) {                   // arms down, clapping, one arm up, both arms up
-      Object.values(p.bones).forEach(b => b.quaternion.identity()); p.bones.pelvis.position.copy(p.rest.pelvis);
-      p.root.rotation.y = (person%4-1.5)*.16;
-      for (const s of 'lr') {
-        const x = s === 'l' ? 1 : -1, up = pose === 3 || (pose === 2 && x > 0);
-        aim(p, 'upperarm_'+s, 'lowerarm_'+s, up ? [x*.5, 1, .25] : pose === 1 ? [x*.35, -.7, .55] : [x*.22, -1, .06], 1);
-        aim(p, 'lowerarm_'+s, 'hand_'+s, up ? [x*.12, 1, .2] : pose === 1 ? [-x*.55, .35, .7] : [-x*.10, -1, .35], 1);
-      }
-      p.root.updateMatrixWorld(true);
+    for (let pose = 0; pose < 4; pose++) {
+      poseFan(p, person, pose);
       const col = (person%2)*4+pose, row = person >> 1;
       const shoot = t => { t.viewport.set(col*FAN.w, row*FAN.h, FAN.w, FAN.h); t.scissor.copy(t.viewport); t.scissorTest = true; renderer.setRenderTarget(t); renderer.render(scene, cam); };
       shoot(colour);

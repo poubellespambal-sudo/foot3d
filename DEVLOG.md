@@ -59,3 +59,11 @@ The editor can now propagate a manual calibration through a moving shot. The bro
 - Bug found: ambient occlusion drew dark bands on the pitch, because it read the depth between two pixels. Reading exactly one pixel, and using that pixel's position, fixed it.
 - Not measured yet: speed on a real graphics card. Everything was checked with software rendering.
 - Next: watch the three France–Spain actions in the new engine, then record the first video.
+
+## 2026-12-22 — A film-quality render with Blender
+
+- The live engine still looked less good than an old football game. Real-time tricks were not enough, so the final pictures are now computed by Blender, which follows the light. The engine keeps its role: preview, editor, and source of every pose.
+- First version: 40 s per picture. Measuring where the time went was the useful step: a third was spent telling Blender about 14,000 spectators, one by one. Grouping them in rows, with fewer rays and no needless subdivision, gives 7 to 12 s for a close-up and 5 to 9 s for the broadcast camera, on 4 processor cores.
+- Four rays per pixel are too few for a face: the denoiser invents slightly different details on each picture, and the face trembles. Eight are enough.
+- Bug found: the limit between real blades and flat ground showed as a staircase on the pitch. Flat ground reflected the floodlights at low angles, which grass does not do. Removing the reflection and matching the two greens hid it.
+- Next: draw the tactical annotations over these pictures, then compute a whole video as a list of shots.

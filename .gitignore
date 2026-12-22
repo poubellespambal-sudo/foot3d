@@ -19,3 +19,7 @@ Thumbs.db
 # Local viewer development
 node_modules/
 /Foot3D-Replay.html
+
+# Final render (render/)
+/videos/
+*.frames/

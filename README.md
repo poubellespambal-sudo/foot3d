@@ -89,6 +89,14 @@ python engine/export_video.py data/my_action.json -o videos/my_action.mp4 --came
 
 Options: `--quality low|medium|high|ultra`, `--camera tv|follow|top|gk|field`, `--subject` (player for the field camera), `--fps`, `--no-annotations`, `--no-numbers`. The export uses the *Ultra* quality. With a graphics card, expect a few minutes for a 15-second clip; without one, expect most of an hour, or use `--quality low` for a draft. Each frame is rendered and captured one by one, so the result stays smooth on any computer.
 
+### Film-quality render
+
+`render/render.py` computes the same action with Blender (real shadows, skin, hair, grass and lens blur). It takes about ten seconds per picture on four processor cores and needs no graphics card. See [render/README.md](render/README.md).
+
+```sh
+python render/render.py data/example_counter_attack.json --camera strike -o videos/strike.mp4
+```
+
 ### Development
 
 From the repo root, rebuild the page after changing `engine/template.html` or `engine/src/` (Python 3.9+):
