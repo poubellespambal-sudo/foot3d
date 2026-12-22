@@ -87,6 +87,8 @@ Measured on 2026-12-22 in a cloud machine with 4 processor cores and no graphics
 
 Per picture, and there are 25 pictures in a second of video: 3 seconds of close-up in `balanced` take about 15 minutes. All pictures are enlarged to 1080×1920 at the end. Freeze-frames cost nothing, since one picture is shown again. Blender uses about 2.5 GB of memory.
 
+The same kind of cloud machine was twice as slow on another day (10 s instead of 5 for the broadcast camera, 21 s instead of 12 for a close-up in `balanced`): time a few pictures before planning a long computation.
+
 Where the time went at first (40 s per picture), and what was done:
 
 - **The crowd.** Blender updates every object at every picture, and there were 14,000 spectators. They are now grouped in rows of six, repeated around the stadium (`crowd.py`).
