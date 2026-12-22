@@ -34,10 +34,10 @@
     {
       "name": "12-renversement",
       "camera": "tv", "quality": "fast",
-      "from": 0, "to": 5,
+      "from": 0, "to": 5.2, "stops": [{"at": 2.5, "hold": 0.8}],
       "annotations": [
-        {"draw": "arrow", "path": {"of": "ball", "between": [0.5, 2.4]}, "color": "white", "start": 0.5, "end": 3, "appear": 1.6},
-        {"draw": "ring", "player": "A12", "color": "yellow", "start": 1.8, "label": "Porro"}
+        {"draw": "arrow", "path": {"of": "ball", "between": [0.5, 2.4]}, "color": "white", "start": 0.5, "end": 3.8, "appear": 1.6},
+        {"draw": "ring", "player": "A12", "color": "yellow", "start": 2.3, "label": "Porro"}
       ]
     },
     {
