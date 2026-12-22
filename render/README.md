@@ -41,7 +41,7 @@ Measured on 2026-12-22 in a cloud machine with 4 processor cores and no graphics
 | `balanced` | 720×1280, 8 | 12 s | 9 s | close-ups |
 | `high` | 1080×1920, 20, rounder shapes | 65 to 95 s | | a thumbnail |
 
-Per picture, and there are 25 pictures in a second of video: 3 seconds of close-up in `balanced` take about 15 minutes. All pictures are enlarged to 1080×1920 at the end. Freeze-frames cost nothing, since one picture is shown again. Everything uses less than 8 GB of memory.
+Per picture, and there are 25 pictures in a second of video: 3 seconds of close-up in `balanced` take about 15 minutes. All pictures are enlarged to 1080×1920 at the end. Freeze-frames cost nothing, since one picture is shown again. Blender uses about 2.5 GB of memory.
 
 Where the time went at first (40 s per picture), and what was done:
 

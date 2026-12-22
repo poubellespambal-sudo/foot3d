@@ -15,7 +15,7 @@ REACH = 26                                    # blades up to this distance; furt
 # spots) make it look like real blades do: from a low camera we see their shaded
 # sides, from the stand more of their lit tips. Adjusted by eye and by measuring
 # the pictures on both sides of the limit.
-FAR_GRASS = {True: ((.21, .15, .50), (.48, .32, 1.)), False: ((.30, .29, .55), (.72, .64, 1.2))}
+FAR_GRASS = {True: ((.21, .15, .50), (.48, .32, 1.)), False: ((.44, .42, .74), (1.02, .92, 1.6))}
 
 
 def paint_lines(length, width):
