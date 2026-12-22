@@ -64,7 +64,7 @@ There are two clocks. `from`, `to`, `at` and `between` are seconds **of the repl
 | `zone` | `players` (a band around them), `points`, or `center` and `radius`. |
 | `ring` | `player`: a circle at their feet. |
 
-All of them take `color` (`orange`, `white`, `red`, `green`, `yellow` or `#rrggbb`), `start`, `end`, `appear` (how long it takes to be drawn), `label` and `shift` (moves the label, in pixels). In a label, `{speed}` is the measured speed of the player in km/h and `{distance}` the measured distance in metres.
+All of them take `color` (`orange`, `white`, `red`, `green`, `yellow` or `#rrggbb`), `start`, `end`, `appear` (how long it takes to be drawn), `label`, `below` (label under its point instead of above) and `shift` (moves the label, in pixels). In a label, `{speed}` is the measured speed of the player in km/h and `{distance}` the measured distance in metres.
 
 ## Install
 

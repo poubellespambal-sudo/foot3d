@@ -24,7 +24,7 @@ from data import Dump  # noqa: E402
 W, H = 1080, 1920
 FINE = 2                                      # shapes are drawn twice as large, then reduced: smooth edges
 COLOURS = {"orange": "#ff8a1f", "white": "#ffffff", "red": "#ff3b30", "green": "#35e07f", "yellow": "#ffd60a"}
-KINDS = ("zone", "ring", "line", "measure", "arrow")          # in the order they are painted
+DEFAULT = {"zone": "yellow", "ring": "yellow", "line": "red", "measure": "white", "arrow": "white"}      # colour if none is given, in the order they are painted
 APPEAR, VANISH = .5, .25                      # seconds
 FONT = str(HERE / "fonts" / "BarlowCondensed-Bold.ttf")
 
@@ -135,8 +135,8 @@ class Annotator:
         self.masks = Path(folder) / "masks"
         self.known = (None, None)
         for a in annotations:
-            if a["draw"] not in KINDS:
-                raise SystemExit(f"Unknown annotation: {a['draw']}. Known: {', '.join(KINDS)}")
+            if a["draw"] not in DEFAULT:
+                raise SystemExit(f"Unknown annotation: {a['draw']}. Known: {', '.join(DEFAULT)}")
             named = [a.get("player"), a.get("path", {}).get("of"), *a.get("players", [])]
             for end in (a.get("from"), a.get("to")):
                 named += end if isinstance(end, list) else [end]
@@ -220,13 +220,14 @@ class Annotator:
             paint = np.clip(light / cv2.GaussianBlur(light, (0, 0), 9), .75, 1.2)[..., None] * paint
         self.picture[area] = np.clip(picture * (1 - a) + paint * a, 0, 255).astype("u1")
 
-    def label(self, text, spot, colour, age, opacity, shift=(0, 0), size=70):
-        self.labels.append((text, self.camera.project(spot) + shift, colour, age, opacity, size))
+    def label(self, a, text, spot, age, opacity):
+        self.labels.append((text, self.camera.project(spot) + a.get("shift", (0, 0)), a.get("color", DEFAULT[a["draw"]]), age, opacity, a.get("below", False)))
 
     def write_labels(self):
         """Numbers and names, always on top and always the same size."""
         picture = Image.fromarray(self.picture)
-        for text, (x, y), colour, age, opacity, size in self.labels:
+        size = 70
+        for text, (x, y), colour, age, opacity, below in self.labels:
             u = age / .3
             if u <= 0 or not (-200 < x < W + 200 and -200 < y < H + 200):
                 continue
@@ -236,16 +237,19 @@ class Annotator:
             w, h, pad, tip = right - left, int(1.9 * size), size // 2, size // 3
             card = Image.new("RGBA", (w + 2 * pad, h + 2 * tip + 8), (*rgb(colour), 0))
             pen = ImageDraw.Draw(card)
-            pen.rounded_rectangle((0, 0, card.width - 1, h + tip // 2), size // 3, (*rgb(colour), 255))
-            pen.polygon([(card.width / 2 - tip, h + tip // 2 - 1), (card.width / 2 + tip, h + tip // 2 - 1), (card.width / 2, card.height - 2)], (*rgb(colour), 255))
+            box, middle = h + tip // 2, card.width / 2
+            pen.rounded_rectangle((0, 0, card.width - 1, box), size // 3, (*rgb(colour), 255))
+            pen.polygon([(middle - tip, box - 1), (middle + tip, box - 1), (middle, card.height - 2)], (*rgb(colour), 255))
+            if below:
+                card = card.transpose(Image.FLIP_TOP_BOTTOM)
             dark = np.dot(rgb(colour), (.3, .59, .11)) > 140
-            pen.text((card.width / 2, (h + tip // 2) / 2 + .7 * size), text, (12, 16, 24, 255) if dark else (255, 255, 255, 255), font, "ms")      # capitals are 1.4 x size high
+            ImageDraw.Draw(card).text((middle, (card.height - box / 2 if below else box / 2) + .7 * size), text, (12, 16, 24, 255) if dark else (255, 255, 255, 255), font, "ms")      # capitals are 1.4 x size high
             card = card.resize((max(1, round(card.width / 2 * pop)), max(1, round(card.height / 2 * pop))), Image.LANCZOS)
             if opacity < 1:
                 card.putalpha(card.getchannel("A").point(lambda v, k=opacity: int(v * k)))
             x = np.clip(x, card.width / 2 + 24, W - card.width / 2 - 24)
-            y = np.clip(y, card.height + 24, H - 24)
-            picture.paste(card, (round(x - card.width / 2), round(y - card.height)), card)
+            top = np.clip(y if below else y - card.height, 24, H - card.height - 24)
+            picture.paste(card, (round(x - card.width / 2), round(top)), card)
         self.picture = np.asarray(picture).copy()
 
     # ---- the five annotations. u: how far it has appeared (0 to 1). o: opacity. age: seconds since the start.
@@ -282,9 +286,9 @@ class Annotator:
         shape = self.layer()
         self.ribbon(shape, body, width, a.get("dashed", False), fade=.75)
         self.fill(shape, [tip[0] - side, tip[1], tip[0] + side])
-        self.paint(shape, a.get("color", "white"), o, on_grass=not flying)
+        self.paint(shape, a.get("color", DEFAULT[a["draw"]]), o, on_grass=not flying)
         if a.get("label"):
-            self.label(a["label"], self.ground(point(np.array((first + last) / 2)), rise((first + last) / 2) + .3), a.get("color", "white"), age - APPEAR, o, a.get("shift", (0, 0)))
+            self.label(a, a["label"], self.ground(point(np.array((first + last) / 2)), rise((first + last) / 2) + .3), age - APPEAR, o)
 
     def line(self, a, u, o, age):
         """Through several players, from the near side to the far side."""
@@ -296,7 +300,7 @@ class Annotator:
         for p, d in zip(points, along):
             if d <= s[-1] + .01:
                 self.disc(shape, p, 1.5 * width)
-        self.paint(shape, a.get("color", "red"), o)
+        self.paint(shape, a.get("color", DEFAULT[a["draw"]]), o)
 
     def measure(self, a, u, o, age):
         """A distance in metres. Between groups, or to the goal line, it is measured along the pitch."""
@@ -314,7 +318,7 @@ class Annotator:
             values.append(np.linalg.norm(end - start))
         (start, end), value = ends[0], values[1]
         now, width = start + (end - start) * u, .7 * self.thickness(start, end)
-        shape, colour = self.layer(), a.get("color", "white")
+        shape, colour = self.layer(), a.get("color", DEFAULT[a["draw"]])
         if np.linalg.norm(now - start) > .05:
             self.ribbon(shape, self.ground(np.linspace(start, now, 40)), width, a.get("dashed", False))
             across = np.array([start[1] - end[1], end[0] - start[0]]) / max(np.linalg.norm(end - start), 1e-6)
@@ -323,7 +327,7 @@ class Annotator:
                 self.ribbon(shape, self.ground(np.array([p - across, p + across])), width)
         self.paint(shape, colour, o)
         text = a.get("label", "{distance} m").format(distance=round(value * u))
-        self.label(text, self.ground((start + end) / 2, .25), colour, age - .1, o, a.get("shift", (0, 0)))
+        self.label(a, text, self.ground((start + end) / 2, -.25 if a.get("below") else .25), age - .1, o)
 
     def zone(self, a, u, o, age):
         if "center" in a:
@@ -335,7 +339,7 @@ class Annotator:
             corners = cv2.convexHull(cloud)[:, 0].astype(float)
         else:
             corners = np.asarray(a["points"], float)
-        colour, inside, edge = a.get("color", "yellow"), self.layer(), self.layer()
+        colour, inside, edge = a.get("color", DEFAULT[a["draw"]]), self.layer(), self.layer()
         self.fill(inside, self.ground(corners))
         self.paint(inside, colour, .30 * u * o, shadow=0)
         closed = np.vstack([corners, corners[:1]])
@@ -345,10 +349,10 @@ class Annotator:
         self.ribbon(edge, self.ground(np.stack([np.interp(s, along, closed[:, 0]), np.interp(s, along, closed[:, 1])], -1)), width, dashed=True, period=7 * width)
         self.paint(edge, colour, o)
         if a.get("label"):
-            self.label(a["label"], self.ground(corners.mean(0), .2), colour, age - APPEAR, o, a.get("shift", (0, 0)))
+            self.label(a, a["label"], self.ground(corners.mean(0), .2), age - APPEAR, o)
 
     def ring(self, a, u, o, age):
-        who, colour = a["player"], a.get("color", "yellow")
+        who, colour = a["player"], a.get("color", DEFAULT[a["draw"]])
         centre, width = self.seen(who), self.thickness(self.seen(who))
         radius = (.62 + .9 * width) * (.6 + .4 * u) * (1 + .03 * np.sin(5 * age))
         shape, inside = self.layer(), self.layer()
@@ -358,7 +362,7 @@ class Annotator:
         self.paint(shape, colour, u * o)
         if a.get("label"):
             text = a["label"].format(speed=round(self.tracks.speed(who, self.frame["t"])))
-            self.label(text, self.ground(centre, 2.05), colour, age - .2, o, a.get("shift", (0, 0)))
+            self.label(a, text, self.ground(centre, -.3 if a.get("below") else 2.05), age - .2, o)
 
     # ---- one picture
     def draw(self, picture, i, source):
@@ -371,7 +375,7 @@ class Annotator:
             self.known = (source, np.asarray(Image.open(self.masks / f"{source:05d}.png")))
         self.mask, self.camera, self.labels = self.known[1], Camera(self.frame), []
         self.picture = np.asarray(picture).copy()
-        for a in sorted(active, key=lambda a: (a.get("height", 0) > 0, KINDS.index(a["draw"]))):
+        for a in sorted(active, key=lambda a: (a.get("height", 0) > 0, [*DEFAULT].index(a["draw"]))):
             age = clock - a.get("start", 0)
             opacity = min(1., (a.get("end", 1e9) - clock) / VANISH)
             getattr(self, a["draw"])(a, ease((age + 1 / self.fps) / a.get("appear", APPEAR)), opacity, age)

@@ -49,7 +49,7 @@
       "quality": "fast",
       "from": 5.2, "to": 7.7, "stops": [{"at": 7.7, "hold": 5.6}],
       "annotations": [
-        {"draw": "measure", "from": "A12", "to": "H6", "color": "red", "start": 0.4, "appear": 0.3},
+        {"draw": "measure", "from": "A12", "to": "H6", "color": "red", "start": 0.4, "appear": 0.3, "below": true},
         {"draw": "ring", "player": "A12", "color": "yellow", "start": 3.4, "label": "{speed} km/h"},
         {"draw": "ring", "player": "H6", "color": "red", "start": 4.6, "label": "{speed} km/h"}
       ]
