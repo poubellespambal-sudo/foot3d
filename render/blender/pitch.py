@@ -13,9 +13,10 @@ REACH = 26                                    # blades up to this distance; furt
 
 # Beyond, the ground is flat and only painted. These tints (darkest and lightest
 # spots) make it look like real blades do: from a low camera we see their shaded
-# sides, from the stand more of their lit tips. Adjusted by eye and by measuring
-# the pictures on both sides of the limit.
-FAR_GRASS = {True: ((.21, .15, .50), (.48, .32, 1.)), False: ((.44, .42, .74), (1.02, .92, 1.6))}
+# sides, from higher up more of their lit tips. Adjusted by eye and by measuring
+# the pictures on both sides of the limit. (camera height in metres, tints)
+FAR_GRASS = ((1.5, (.21, .15, .50), (.48, .32, 1.)), (4., (.235, .195, .50), (.54, .41, 1.)))
+FAR_GRASS_FROM_STAND = ((.44, .42, .74), (1.02, .92, 1.6))
 
 
 def paint_lines(length, width):
@@ -49,7 +50,18 @@ def paint_lines(length, width):
     return picture
 
 
-def grass(lines, length, width, blade, low_camera=True):
+def far_grass(frames, close):
+    if not close:
+        return FAR_GRASS_FROM_STAND
+    height = np.mean([f["pos"][2] for f in frames])
+    (low, *a), (high, *b) = FAR_GRASS
+    u = np.clip((height - low) / (high - low), 0, 1)
+    return [tuple(float(v) for v in (1 - u) * np.array(p) + u * np.array(q)) for p, q in zip(a, b)]
+
+
+def grass(lines, length, width, tints=None):
+    """tints: flat ground that looks like grass from afar. None: the blades."""
+    blade = tints is None
     m = materials.Material("grass")
     where = m.node("NewGeometry").outputs["Position"]
     size = (length + 2 * MARGIN, width + 2 * MARGIN)
@@ -65,7 +77,7 @@ def grass(lines, length, width, blade, low_camera=True):
         colour = m.mix(own, colour, (.10, .16, .03))
         colour = m.mix(m.math("MINIMUM", m.math("MULTIPLY", z, 26.), 1.), (.012, .03, .005), colour)      # dark at the root
     else:
-        colour = m.mix(1., colour, m.mix(m.noise(9., 8., where), *FAR_GRASS[low_camera]), "MULTIPLY")
+        colour = m.mix(1., colour, m.mix(m.noise(9., 8., where), *tints), "MULTIPLY")
     colour = m.mix(m.math("MULTIPLY", paint.outputs[0], .88), colour, (.72, .75, .70))
     # Flat ground would shine under low lamps, which grass does not: no reflection there.
     m.surface(colour, .45 if blade else .9, specular_ior_level=.5 if blade else 0.)
@@ -87,24 +99,24 @@ def blades(rng, count=9000):
     return points.reshape(-1, 3), index
 
 
-def build_pitch(dump, frames, rng):
+def build_pitch(dump, frames, rng, close):
     length, width = dump.meta["pitch"]
     lines = paint_lines(length, width)
     # The square metres that the camera sees from close enough, at any moment of the shot.
     gx, gy = np.meshgrid(np.arange(-length // 2 - 4, length // 2 + 5), np.arange(-width // 2 - 4, width // 2 + 5))
     corner = np.column_stack([gx.ravel(), gy.ravel()]).astype(float)
     seen = np.zeros(len(corner), bool)
-    for f in frames[::8]:
+    for f in frames[::8] if close else []:                                       # from the stand, blades are too thin to see
         to = np.column_stack([corner + .5, np.zeros(len(corner))]) - f["pos"]
         distance, way = np.linalg.norm(to, axis=1), (f["look"] - f["pos"]) / np.linalg.norm(f["look"] - f["pos"])
         wide = np.cos(np.radians(f["fov"] / 2 + 12))
         seen |= (distance < REACH) & ((distance < 2.5) | (to @ way > wide * distance))
     x, y = length / 2 + 25, width / 2 + 25
-    shapes.mesh("ground", np.array([[-x, -y, 0], [x, -y, 0], [x, y, 0], [-x, y, 0]]), np.array([0, 1, 2, 0, 2, 3]), material=grass(lines, length, width, False, low_camera=bool(seen.any())))
+    shapes.mesh("ground", np.array([[-x, -y, 0], [x, -y, 0], [x, y, 0], [-x, y, 0]]), np.array([0, 1, 2, 0, 2, 3]), material=grass(lines, length, width, far_grass(frames, close)))
     if not seen.any():
         return 0
     points, index = blades(rng)
-    patch = shapes.mesh_data("blades", points, index, material=grass(lines, length, width, True))
+    patch = shapes.mesh_data("blades", points, index, material=grass(lines, length, width))
     for (cx, cy), quarter in zip(corner[seen], rng.integers(4, size=seen.sum())):       # same patch, turned: the repetition does not show
         obj = shapes.add(bpy.data.objects.new("blades", patch))
         obj.rotation_euler = (0, 0, quarter * np.pi / 2)

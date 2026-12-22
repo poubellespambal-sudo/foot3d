@@ -23,10 +23,6 @@ from data import Dump  # noqa: E402
 from pitch import build_pitch  # noqa: E402
 from players import NOW, Ball, Players  # noqa: E402
 
-# How much of the picture is out of focus: the f-number of the lens. None: everything is sharp.
-APERTURE = {"strike": 2.2, "field": 2.8, "follow": 5.6, "gk": 8., "tv": None, "top": None}
-
-
 def settings_for_cycles(s):
     """Cycles follows rays of light. Fewer rays = faster and noisier; the denoiser cleans the rest."""
     scene, cycles = bpy.context.scene, bpy.context.scene.cycles
@@ -50,10 +46,9 @@ def main(folder, s):
     started = time.time()
     dump = Dump(folder)
     frames = dump.frames
-    todo = [i for i, f in enumerate(frames) if not f.get("repeat") and (not s["only"] or i in s["only"])]
     out = Path(folder) / s["pictures"]
     out.mkdir(exist_ok=True)
-    todo = [i for i in todo if not (out / f"{i:05d}.png").exists()]        # start again where we stopped
+    todo = [i for i in s["only"] if not (out / f"{i:05d}.png").exists()]        # start again where we stopped
     if not todo:
         return
 
@@ -62,17 +57,17 @@ def main(folder, s):
     scene, rng = bpy.context.scene, np.random.default_rng(3)
     middle = frames[len(frames) // 2]
     build_arena(dump)
-    floodlights(middle["pos"], middle["look"], close=middle["pos"][2] < 8)
-    patches = build_pitch(dump, frames, rng)
+    close = middle["pos"][2] < 8                             # filmed from the pitch, or from the stand
+    floodlights(middle["pos"], middle["look"], close)
+    patches = build_pitch(dump, frames, rng, close)
     crowd = Crowd(dump, frames, rng)
     players, ball = Players(dump, s["smoothness"], rng), Ball(dump)
     lens = bpy.data.cameras.new("camera")
     camera = scene.camera = bpy.data.objects.new("camera", lens)
     scene.collection.objects.link(camera)
     lens.clip_end, lens.sensor_fit, lens.sensor_height = 2000, "VERTICAL", 36
-    aperture = APERTURE[s["camera"]]
-    lens.dof.use_dof = aperture is not None
-    lens.dof.aperture_fstop = aperture or 22
+    lens.dof.use_dof = s["aperture"] is not None
+    lens.dof.aperture_fstop = s["aperture"] or 22
     print(f"  scene ready in {time.time() - started:.0f} s: {crowd.count} spectators, {patches} m2 of grass", flush=True)
 
     for done, i in enumerate(todo, 1):

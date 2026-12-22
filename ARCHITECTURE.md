@@ -46,7 +46,7 @@ The picture goes through `post.js`: the scene is drawn with values brighter than
 
 ## The final render
 
-`render/` turns a replay into a film with Blender. It does not have its own animation: `render/page_export.js` runs inside the engine page and hands over the camera and the position of every vertex, picture by picture. A change of pose or camera in the engine therefore shows in both. Details in [render/README.md](render/README.md).
+`render/` turns a replay into a film with Blender. It does not have its own animation: `render/page_export.js` runs inside the engine page and hands over the camera and the position of every vertex, picture by picture. A change of pose or camera in the engine therefore shows in both. Tactical annotations are drawn afterwards by `render/annotate.py`, with the same camera, on the finished pictures: an arrow can move during a freeze-frame and be corrected without computing anything in Blender. `render/video.py` reads the list of shots of a video. Details in [render/README.md](render/README.md).
 
 ## The manual editor
 

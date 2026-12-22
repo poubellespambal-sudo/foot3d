@@ -1,0 +1,58 @@
+{
+  "replay": "../../data/france-espagne-porro.json",
+  "offset": 0,
+  "shots": [
+    {
+      "name": "09-tchouameni",
+      "camera": "field", "subject": "H8", "quality": "balanced",
+      "from": 1.5, "to": 5.5, "stops": [{"at": 5.5, "hold": 4}],
+      "annotations": [
+        {"draw": "ring", "player": "H8", "color": "red", "start": 1, "label": "{speed} km/h"}
+      ]
+    },
+    {
+      "name": "10-alignement",
+      "camera": [{"pos": [90, -27, 31], "look": [91.5, 26, 0], "fov": 47}], "quality": "high",
+      "from": 5.6, "stops": [{"at": 5.6, "hold": 8}],
+      "annotations": [
+        {"draw": "line", "players": ["H5", "H26", "H4", "H3"], "color": "red", "start": 0.6, "appear": 1.2},
+        {"draw": "measure", "from": ["H5", "H26", "H4", "H3"], "to": "goal", "y": 22, "color": "red", "start": 2.5, "appear": 0.8},
+        {"draw": "line", "players": ["H8", "H6"], "color": "orange", "start": 4.8, "appear": 0.8},
+        {"draw": "measure", "from": ["H8", "H6"], "to": ["H5", "H26", "H4", "H3"], "y": 28, "color": "orange", "start": 5.8}
+      ]
+    },
+    {
+      "name": "11-bloc-compact",
+      "camera": [{"pos": [90, -27, 31], "look": [91.5, 26, 0], "fov": 47}], "quality": "high",
+      "from": 5.6, "stops": [{"at": 5.6, "hold": 8}],
+      "annotations": [
+        {"draw": "zone", "players": ["H5", "H26", "H4", "H3", "H8", "H6"], "color": "orange", "start": 0.3, "end": 5, "appear": 0.8},
+        {"draw": "measure", "from": ["H8", "H6"], "to": ["H5", "H26", "H4", "H3"], "y": 28, "color": "orange", "start": 1, "end": 5},
+        {"draw": "ring", "player": "A12", "color": "yellow", "start": 5.2, "label": "Porro"}
+      ]
+    },
+    {
+      "name": "12-renversement",
+      "camera": "tv", "quality": "fast",
+      "from": 0, "to": 5,
+      "annotations": [
+        {"draw": "arrow", "path": {"of": "ball", "between": [0.5, 2.4]}, "color": "white", "start": 0.5, "end": 3, "appear": 1.6},
+        {"draw": "ring", "player": "A12", "color": "yellow", "start": 1.8, "label": "Porro"}
+      ]
+    },
+    {
+      "name": "13-course-de-porro",
+      "camera": [
+        {"time": 0, "pos": [76, 4, 3.6], "look": [79.6, 20, 0.9], "fov": 36},
+        {"time": 2.4, "pos": [82, -4, 7], "look": [86.3, 25.5, 0.6], "fov": 36}
+      ],
+      "quality": "fast",
+      "from": 5.2, "to": 7.7, "stops": [{"at": 7.7, "hold": 5.6}],
+      "annotations": [
+        {"draw": "measure", "from": "A12", "to": "H6", "color": "red", "start": 0.4, "appear": 0.3},
+        {"draw": "ring", "player": "A12", "color": "yellow", "start": 3.4, "label": "{speed} km/h"},
+        {"draw": "ring", "player": "H6", "color": "red", "start": 4.6, "label": "{speed} km/h"}
+      ]
+    }
+  ]
+}

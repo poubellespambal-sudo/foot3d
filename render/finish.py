@@ -31,17 +31,17 @@ def grade(path, shade):
     return ImageEnhance.Color(ImageEnhance.Contrast(picture).enhance(1.05)).enhance(1.07)
 
 
-def encode(frames, pictures, output, fps):
+def encode(frames, pictures, output, fps, annotator=None):
     """H.264 video. A picture marked "repeat" (freeze-frame) is the previous one again."""
     ffmpeg = subprocess.Popen(
         [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
          "-framerate", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p",
          "-movflags", "+faststart", str(output)], stdin=subprocess.PIPE)
-    shade, current = corners(), None
+    shade, current, source = corners(), None, 0
     for i, frame in enumerate(frames):
         if not frame.get("repeat"):
-            current = grade(pictures / f"{i:05d}.png", shade).tobytes()
-        ffmpeg.stdin.write(current)
+            current, source = grade(pictures / f"{i:05d}.png", shade), i
+        ffmpeg.stdin.write((annotator.draw(current, i, source) if annotator else current).tobytes())
     ffmpeg.stdin.close()
     if ffmpeg.wait() != 0:
         raise RuntimeError("ffmpeg could not encode the video")

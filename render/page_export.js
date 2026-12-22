@@ -54,6 +54,41 @@ window.sceneExport = (() => {
     return out;
   }
 
+  // One shot of an edited video: the shot decides the clock, not the replay.
+  // stops: [{at: replay seconds, hold: seconds}], freeze-frames.
+  // camera: one of the engine's, or a list of places [{time, pos, look, fov}]
+  // in metres on the pitch (x, y, height): one place = a fixed camera, several
+  // = the camera glides from one to the next. "time" is in seconds of the clip.
+  function clipShot({camera: view, subject, from, to, speed = 1, stops = [], fps}) {
+    const places = Array.isArray(view) ? view : null, out = [], last = Math.max(from, to ?? R.duration);
+    const waiting = [...stops].sort((a, b) => a.at - b.at);
+    if (subject) $('subject').value = subject;
+    if (places) PRESETS.montage = () => {
+      const time = out.length / fps, i = Math.max(0, places.findLastIndex(p => (p.time || 0) <= time)), a = places[i], b = places[i + 1] || a;
+      const u = a === b ? 0 : smooth(a.time || 0, b.time, time), between = k => toWorld(...a[k]).lerp(toWorld(...b[k]), u);
+      firstFrame = true;                                       // be there at once, no glide of the engine's own
+      return {pos: between('pos'), look: between('look'), fov: mix(a.fov, b.fov, u)};
+    };
+    setCam(places ? 'montage' : view); seek(from);
+    const shoot = dt => {
+      updateScene(t); updateCamera(dt ? 1 / fps : 0);
+      const f = {t, dt, ...lens(), ball: R.ball.scale.x};
+      f.focus = subject && (places || view === 'field') ? headDepth(subject, f) : camera.position.distanceTo(R.ballPos);
+      out.push(f);
+    };
+    for (let now = from; now <= last + 1e-6 && out.length < 20000; now += speed / fps) {
+      t = Math.min(now, R.duration);
+      shoot(speed / fps);
+      while (waiting.length && waiting[0].at <= now + speed / fps / 2) {
+        for (let n = Math.round(waiting.shift().hold * fps); n > 0; n--) {
+          const gliding = places?.some(p => (p.time || 0) > (out.length - 1) / fps);         // then each picture is different
+          if (gliding) shoot(0); else out.push({...out.at(-1), repeat: true});
+        }
+      }
+    }
+    return out;
+  }
+
   // A low camera beside the ball, in slow motion around the contact.
   function strikeShot({subject, from, fps}) {
     const [id, a, e] = strongestStrike(subject, from), N = 3 * fps;
@@ -112,7 +147,7 @@ window.sceneExport = (() => {
     Object.assign(stage.style, {width: '180px', height: '320px', maxWidth: 'none'}); resize(); camera.aspect = 9 / 16;
     showAnno = showNumbers = false;
     if (options.subject && !R.actors.has(options.subject)) throw new Error(`Joueur inconnu : ${options.subject}. Choix : ${[...R.actors.keys()].join(', ')}`);
-    frames = options.camera === 'strike' ? strikeShot(options) : replayShot(options);
+    frames = options.camera === 'strike' ? strikeShot(options) : options.montage ? clipShot(options) : replayShot(options);
     if (!frames.length) throw new Error('Plan vide : vérifie --from et --to');
 
     // How close does each player get to the camera?
@@ -138,6 +173,12 @@ window.sceneExport = (() => {
         const g = m.geometry, [start, count] = m.userData.lod?.[level] || [0, g.index.count];
         cast.push({id, a, part, m, hero, ...compact(g.index.array.subarray(start, start + count), g.attributes.position.count)});
       }
+    });
+    // Where everybody stands, for the annotations.
+    frames.forEach((f, i) => {
+      if (f.repeat) { f.people = frames[i - 1].people; return; }
+      updateScene(f.t);
+      f.people = Object.fromEntries([...R.actors].map(([id, a]) => [id, a.root.position.toArray()]));
     });
     return {frames, heroes, pictures: frames.filter(f => !f.repeat).length};
   }

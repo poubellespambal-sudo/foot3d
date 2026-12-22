@@ -1,4 +1,4 @@
-"""Check the Blender render on the example: the shot, the files handed over, one small picture.
+"""Check the Blender render on the example: the shots, the files handed over, the annotations, one small picture.
 
     python tests/render.py [path to Blender, or to a Python with bpy]
 
@@ -13,7 +13,10 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "render"), str(ROOT / "render" / "blender")]
+from annotate import W, H, Annotator, Camera, read_replay, save_masks  # noqa: E402
+from data import Dump  # noqa: E402
 from export_scene import computed, export_scene  # noqa: E402
+from PIL import Image  # noqa: E402
 
 SAMPLE = ROOT / "data" / "example_counter_attack.json"
 shot = lambda camera, start=0, to=None: {"camera": camera, "subject": None, "from": start, "to": to, "fps": 25}
@@ -42,10 +45,51 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not frames[computed(frames, repeats[0])].get("repeat")
     print("export: ok")
 
+    # A shot of an edited video: 1 s, frozen half-way for 2 s, while the camera moves.
+    folder = Path(tmp) / "montage"
+    places = [{"time": 0, "pos": [50, -20, 20], "look": [60, 34, 0], "fov": 50}, {"time": 1, "pos": [60, -20, 20], "look": [70, 34, 0], "fov": 40}]
+    clip = {"montage": True, "camera": places, "subject": None, "from": 1, "to": 2, "speed": 1, "stops": [{"at": 1.52, "hold": 2}], "fps": 25}
+    export_scene(SAMPLE, folder, clip, [0])
+    dump = Dump(folder)
+    frames = dump.frames                                 # same list, with Blender's axes
+    assert len(frames) == 26 + 50 and frames[0]["t"] == 1 and abs(frames[-1]["t"] - 2) < 1e-6
+    assert np.allclose(frames[0]["pos"], [50 - 52.5, -20 - 34, 20], atol=.01) and frames[-1]["fov"] == 40, "the camera follows the file"
+    assert sum(bool(f.get("repeat")) for f in frames) > 30, "pictures are only repeated once the camera has stopped"
+
+    # The camera of the annotations is the one of the pictures.
+    camera = Camera(frames[0])
+    assert np.allclose(camera.project(frames[0]["look"]), [W / 2, H / 2]), "what we look at is in the middle"
+    save_masks(folder, [0])
+    mask = np.asarray(Image.open(folder / "masks" / "00000.png"))
+    inside = []
+    for who, (x, y, z) in frames[0]["people"].items():
+        u, v = camera.project([x, -z, y + 1])
+        if 20 < u < W - 20 and 20 < v < H - 20:
+            inside.append(who)
+            assert mask[int(v) - 12:int(v) + 12, int(u) - 12:int(u) + 12].max() > 200, "a player is where we expect him"
+    assert len(inside) >= 4 and (mask > 0).mean() < .1
+
+    replay, people = read_replay(SAMPLE), inside
+    grass = Image.new("RGB", (W, H), (50, 90, 30))
+    draw = lambda i, *what: np.asarray(Annotator(replay, folder, list(what), 25).draw(grass, i, 0)).astype(int)
+    arrow = {"draw": "arrow", "from": [52, 20], "to": [68, 20], "color": "red", "start": 1, "end": 2}
+    assert (draw(24, arrow) == np.asarray(grass)).all() and (draw(50, arrow) == np.asarray(grass)).all(), "nothing before nor after"
+    u, v = camera.project([67 - 52.5, 20 - 34, 0]).astype(int)
+    red = draw(41, arrow)[v, u]
+    assert red[0] > 200 and red[1] < 110, "the head of the arrow is where the pitch says"
+    zone = draw(40, {"draw": "zone", "points": [[0, 0], [105, 0], [105, 68], [0, 68]], "color": "red"})
+    assert np.abs(zone - np.asarray(grass))[mask == 255].max() <= 1, "players hide what is painted on the ground"
+    for what in ({"draw": "ring", "player": people[0], "label": "{speed} km/h"}, {"draw": "line", "players": people[:4]}, {"draw": "measure", "from": people[:4], "to": "goal"},
+                 {"draw": "measure", "from": people[0], "to": people[1]}, {"draw": "arrow", "path": {"of": "ball", "between": [0, 3]}, "dashed": True}, {"draw": "arrow", "from": people[0], "to": people[1], "height": 3}):
+        assert (draw(40, what) != np.asarray(grass)).any(), what
+    walk = {"frames": [{"t": t / 10, "players": [{"id": "A", "x": 10 + t / 10, "y": 5}], "ball": [0, 0, 0]} for t in range(41)]}
+    tracks = Annotator(walk, folder, [], 25).tracks
+    assert abs(tracks.speed("A", 2) - 3.6) < 1e-6 and abs(tracks.speed("A", 0) - 3.6) < 1e-6, "1 m/s is 3.6 km/h"
+    print("annotations: ok")
+
     if len(sys.argv) > 1:
-        from PIL import Image
-        from render import render
-        render(SAMPLE, Path(tmp) / "test.mp4", shot("strike"), "draft", only=[30], blender=sys.argv[1])
+        from render import compute, deliver
+        deliver(*compute(SAMPLE, Path(tmp) / "test", shot("strike"), "draft", aperture=2.2, only=[30], blender=sys.argv[1]), Path(tmp) / "test.mp4", 25, [30])
         picture = np.asarray(Image.open(Path(tmp) / "test-30.jpg"), float)
         assert picture.shape == (1920, 1080, 3)
         red, green, blue = picture[1500:].mean((0, 1))

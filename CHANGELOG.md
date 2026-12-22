@@ -3,6 +3,7 @@
 ## 2026-12-22
 
 - Added a film-quality render with Blender (`render/`): one command computes a 1080×1920 video of any replay, from a slow-motion camera around a strike or from the engine's cameras. No graphics card needed.
+- Added tactical annotations to the Blender pictures: arrows, lines through players, distances in metres, zones and rings, painted on the grass and hidden behind the players. `render/video.py` computes a video described as a list of shots.
 
 ## 2026-12-21
 

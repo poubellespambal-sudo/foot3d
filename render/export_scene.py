@@ -68,7 +68,7 @@ def export_scene(replay, folder, options, only=None):
             (folder / f"{name}.png").write_bytes(base64.b64decode(data))
 
         for i, frame in enumerate(frames):
-            if frame.get("repeat") or (only and i not in only):
+            if frame.get("repeat") or (only is not None and i not in only):
                 continue
             pose = page.evaluate("i => sceneExport.poses(i)", i)
             (folder / "poses" / f"{i:05d}.json").write_text(json.dumps(pose["info"]), encoding="utf-8")

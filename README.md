@@ -95,6 +95,7 @@ Options: `--quality low|medium|high|ultra`, `--camera tv|follow|top|gk|field`, `
 
 ```sh
 python render/render.py data/example_counter_attack.json --camera strike -o videos/strike.mp4
+python render/video.py render/videos/porro.json      # all the shots of a video, with arrows and distances
 ```
 
 ### Development

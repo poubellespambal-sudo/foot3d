@@ -66,4 +66,7 @@ The editor can now propagate a manual calibration through a moving shot. The bro
 - First version: 40 s per picture. Measuring where the time went was the useful step: a third was spent telling Blender about 14,000 spectators, one by one. Grouping them in rows, with fewer rays and no needless subdivision, gives 7 to 12 s for a close-up and 5 to 9 s for the broadcast camera, on 4 processor cores.
 - Four rays per pixel are too few for a face: the denoiser invents slightly different details on each picture, and the face trembles. Eight are enough.
 - Bug found: the limit between real blades and flat ground showed as a staircase on the pitch. Flat ground reflected the floodlights at low angles, which grass does not do. Removing the reflection and matching the two greens hid it.
-- Next: draw the tactical annotations over these pictures, then compute a whole video as a list of shots.
+- Then the tactical annotations: arrows, lines, zones, rings, distances. They are drawn after Blender, not in it. During a freeze-frame, one picture is computed and the arrow still grows; and moving an arrow takes seconds instead of a new computation. The price is to redo the perspective by hand, which is a few lines of geometry: a point, minus the camera, projected on its three axes and divided by the depth.
+- To put a shape behind the players, no depth is needed. What is painted on the ground is behind whatever stands on it, so cutting out their outline is always right.
+- The distances are measured in the replay, not written by hand: the video cannot say something that the reconstruction does not show.
+- Next: place the 20 s before the switch of play, then compute the remaining shots of the Porro video.
