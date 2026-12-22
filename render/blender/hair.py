@@ -11,7 +11,9 @@ import materials
 import shapes
 
 SHORT_CUTS = {"buzz", "short01", "short02", "sweep"}      # the other cuts keep the engine's hair mesh
-FORWARD, UP, SIDE = np.array([0, -1., 0]), np.array([0, 0, 1.]), np.array([1., 0, 0])
+# Axes of the haircut. They lean 15 degrees back: the longest hair is on the crown,
+# and it gets shorter towards the forehead instead of hanging over it.
+FORWARD, UP, SIDE = np.array([0, -.967, .254]), np.array([0, .254, .967]), np.array([-1., 0, 0])
 
 
 def strands(name, points, triangles, density, count, length, radius, colour, comb, rng, curl=.2, segments=4, spread=.35):
@@ -57,7 +59,7 @@ def grow(points, triangles, extra, eyes, looks, rng):
     beard, stubble, scalp = extra[:, 0], extra[:, 1], extra[:, 2]
     colour = tuple(max(.0015, .20 * c) for c in looks["hair"])                   # curves catch more light than a flat colour
     middle = eyes.mean(0)
-    height = lambda p: p[:, 2] - middle[2]
+    height = lambda p: (p - middle) @ UP
     top = height(points[scalp > .5]).max()
     crown = lambda p: np.clip((height(p) - (top - .085)) / .06, 0, 1)            # 0 on the sides, 1 on top
     wave = lambda p: np.sin(p @ [310., 170, 240] + 3 * np.sin(p @ [90., -120, 60]))
@@ -70,7 +72,7 @@ def grow(points, triangles, extra, eyes, looks, rng):
             tree.insert(p, i)
         tree.balance()
         away = np.array([tree.find(p)[2] for p in points])
-        temples = (height(points) > -.02) & (height(points) < top) & (points[:, 1] - middle[1] > .050) & (np.abs(points[:, 0] - middle[0]) < .081) & (away < .026) & (beard < .5)
+        temples = (height(points) > -.02) & (height(points) < top) & ((points - middle) @ FORWARD < -.050) & (np.abs(points[:, 0] - middle[0]) < .081) & (away < .026) & (beard < .5)
         density = np.maximum(np.where(scalp > .35, scalp, 0), np.where(temples, np.clip(1.15 - away / .026, 0, 1), 0))
         if looks["cut"] == "buzz":
             made.append(strands("hair", points, triangles, density, 90000, lambda p: np.full(len(p), .0045), .00004, colour,
