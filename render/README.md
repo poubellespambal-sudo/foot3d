@@ -46,13 +46,14 @@ Each shot becomes its own MP4 in `videos/porro/`, ready to be put together with 
 }
 ```
 
-There are two clocks. `from`, `to`, `at` and `between` are seconds **of the replay**: when it happened. `start` and `end` are seconds **of the shot**: when the viewer sees it, so they can be matched to the voice. If a run-up is added at the beginning of the replay, only `offset` has to change.
+There are two clocks. `from`, `to`, `at` and `between` are seconds **of the replay**: when it happened. `start` and `end` are seconds **of the shot**: when the viewer sees it, so they can be matched to the voice. If a run-up is added at the beginning of the replay, `offset` moves all the replay times at once.
 
 | Shot | Meaning |
 | --- | --- |
-| `camera` | `tv`, `field`, `follow`, `gk`, `top` or `strike` (which has its own slow motion), or a list of places `[{"time": 0, "pos": [90, -27, 31], "look": [91, 26, 0], "fov": 47}]`, in metres on the pitch (*x*, *y*, height). One place: a fixed camera. Several: it glides from one to the next. |
+| `camera` | `tv`, `field`, `follow`, `gk`, `top` or `strike` (which has its own slow motion), or a list of places `[{"time": 0, "pos": [90, -27, 31], "look": [91, 26, 0], "fov": 47}]`, in metres on the pitch (*x*, *y*, height). One place: a fixed camera. Several: it glides from one to the next. Or `{"follow": "ball", "offset": [-30, 0, 20], "fov": 46, "smooth": 0.8}`: it stays at that distance, in metres, from the ball, a player (`"A12"`) or the middle of several (`["H20", "A12"]`), and `smooth` (seconds) decides how lazily it follows. |
 | `subject` | The player filmed by `field` or `strike`. |
 | `speed` | `0.5` is half speed. |
+| `part` | For `strike` only: `[0.3, 1.5]` computes a part of its 3 seconds. |
 | `stops` | Freeze-frames. They cost nothing: one picture is shown again. |
 | `aperture` | Blur of the background, as an f-number (small = more blur). |
 
@@ -65,6 +66,33 @@ There are two clocks. `from`, `to`, `at` and `between` are seconds **of the repl
 | `ring` | `player`: a circle at their feet. |
 
 All of them take `color` (`orange`, `white`, `red`, `green`, `yellow` or `#rrggbb`), `start`, `end`, `appear` (how long it takes to be drawn), `label`, `below` (label under its point instead of above) and `shift` (moves the label, in pixels). In a label, `{speed}` is the measured speed of the player in km/h and `{distance}` the measured distance in metres.
+
+In a portrait picture, a camera behind the team that attacks shows more than the broadcast camera: the length of the pitch goes up the screen, and the players are twice as large. A freeze-frame is a shot with only `from` and one `stop`.
+
+## The edit
+
+`montage.py` puts the shots together: rhythm, zooms, subtitles, figures, score, small map, sound. `render/videos/porro-montage.json` is a real one.
+
+```sh
+python render/voice.py render/videos/porro-montage.json -o videos/porro/voice      # a temporary computer voice, to set the rhythm
+python render/montage.py render/videos/porro-montage.json --at 12.5 40             # stills, 12.5 s and 40 s after the start
+python render/montage.py render/videos/porro-montage.json                          # the video, with and without the voice
+```
+
+It reads the MP4 files of `video.py`, so changing a text or a duration takes a minute or two. To use your own voice, record one file per line of the script (`01.m4a`, `02.m4a`...) and give their folder with `--voice`. The subtitles find the pauses in each recording, so they stay in time.
+
+| Clip | Meaning |
+| --- | --- |
+| `shot`, `from`, `length` | Which MP4, from which second, for how long. After its last picture, the shot stays frozen. |
+| `speed` | `0`: frozen. Negative: backwards, for a rewind that costs nothing. |
+| `zoom`, `focus` | From one size to another, around a point (`[0.5, 0.5]` is the middle). |
+| `voice` | `[["03", 0.12]]`: line 03 starts 0.12 s after the clip does. The texts are in `lines`; `*words*` are yellow. |
+| `texts` | `text`, `at`, `until`, `y`, `size`, `color`, `card` (coloured box). With `count`, `#` is a number that runs up to that value. |
+| `score`, `map`, `chrono`, `counter`, `badge` | What a broadcast shows. The times of `map` and `chrono` are seconds of the replay. |
+| `sounds` | `whoosh`, `click`, `boom`, `kick`, `roar`, with their time and, if needed, their strength. |
+| `look`, `flash`, `punch`, `music` | `rewind` or `dark`; white flashes; a small zoom at the cut; `false` stops the music. |
+
+All the sounds and the music are computed by `sound.py`, from sine waves and noise. Nothing is borrowed, so there is no licence to check.
 
 ## Install
 
@@ -102,9 +130,10 @@ Where the time went at first (40 s per picture), and what was done:
 3. `finish.py` enlarges the pictures to 1080×1920, adds the halo of the floodlights and encodes the video.
 4. `annotate.py` draws the arrows in between, without Blender. It knows where the camera was, so it can compute where a point of the pitch lands in the picture: that is what makes a circle look flat on the ground. Then it cuts the outline of the players out of the shape, so that they stand in front of it.
 
-Four things worth knowing:
+Five things worth knowing:
 
 - **Axes.** three.js has *y* up, Blender has *z* up: `(x, y, z)` becomes `(x, −z, y)`.
 - **Motion blur.** The players close to the camera are exported at three instants per picture, a little before, during and after. Blender draws what happens in between.
 - **Hair** is grown once on the standing pose, then follows the head as one rigid piece: that is much cheaper than growing it again at each picture.
+- **Sound and picture** share one clock. A clip starts where the previous one ends, and everything inside it (voice, click, text) is timed from its start. Making a clip longer moves the rest of the video, and nothing gets out of step.
 - **Distances** come from the recorded positions, averaged over one second for speeds, not from the picture. When a player kicks, the animation moves them by a metre or two to meet the ball, and that should not change a measure.

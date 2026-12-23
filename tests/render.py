@@ -1,4 +1,4 @@
-"""Check the Blender render on the example: the shots, the files handed over, the annotations, one small picture.
+"""Check the Blender render on the example: the shots, the files handed over, the annotations, the edit, one small picture.
 
     python tests/render.py [path to Blender, or to a Python with bpy]
 
@@ -16,6 +16,8 @@ sys.path[:0] = [str(ROOT / "render"), str(ROOT / "render" / "blender")]
 from annotate import W, H, Annotator, Camera, read_replay, save_masks  # noqa: E402
 from data import Dump  # noqa: E402
 from export_scene import computed, export_scene  # noqa: E402
+import montage  # noqa: E402
+import sound  # noqa: E402
 from PIL import Image  # noqa: E402
 
 SAMPLE = ROOT / "data" / "example_counter_attack.json"
@@ -56,6 +58,14 @@ with tempfile.TemporaryDirectory() as tmp:
     assert np.allclose(frames[0]["pos"], [50 - 52.5, -20 - 34, 20], atol=.01) and frames[-1]["fov"] == 40, "the camera follows the file"
     assert sum(bool(f.get("repeat")) for f in frames) > 30, "pictures are only repeated once the camera has stopped"
 
+    # A camera that follows the ball keeps its distance, whatever the ball does.
+    clip = {"montage": True, "camera": {"follow": "ball", "offset": [-30, 0, 20], "fov": 46}, "subject": None, "from": 0, "to": 4, "speed": 2, "stops": [], "fps": 25}
+    export_scene(SAMPLE, Path(tmp) / "follow", clip, [0])
+    follow = Dump(Path(tmp) / "follow").frames
+    assert len(follow) == 51 and all(np.allclose(np.subtract(f["pos"], f["look"]), [-30, 0, 19.1], atol=.01) for f in follow)
+    part = export_scene(SAMPLE, Path(tmp) / "part", {**shot("strike"), "part": [.4, 1.2]}, [0])
+    assert [f["t"] for f in part] == times[10:30], "a part of the strike is the same strike"
+
     # The camera of the annotations is the one of the pictures.
     camera = Camera(frames[0])
     assert np.allclose(camera.project(frames[0]["look"]), [W / 2, H / 2]), "what we look at is in the middle"
@@ -86,6 +96,17 @@ with tempfile.TemporaryDirectory() as tmp:
     tracks = Annotator(walk, folder, [], 25).tracks
     assert abs(tracks.speed("A", 2) - 3.6) < 1e-6 and abs(tracks.speed("A", 0) - 3.6) < 1e-6, "1 m/s is 3.6 km/h"
     print("annotations: ok")
+
+    # The edit: subtitles find the pauses of the voice, sounds stay in range.
+    groups = montage.cut_evenly("Doué sprinte à *26 à l'heure* sur Porro, vers la touche.")
+    assert all(len(g.replace("*", "")) <= 20 for g in groups) and " ".join(groups).count("*") == 2 and any("*26 à l'heure*" in g for g in groups)
+    speech = lambda seconds: .3 * np.sin(np.arange(int(seconds * sound.RATE)) * .05)
+    said = np.concatenate([speech(1.4), np.zeros(sound.RATE // 2), speech(.6)])        # the first phrase is slow, the pause says so
+    starts = {text: start for start, text in montage.subtitles("Une passe. Et le but.", said)[0]}
+    assert abs(starts["Une passe"]) < .1 and abs(starts["Et le but"] - 1.9) < .1, starts
+    for name, effect in sound.EFFECTS.items():
+        assert .05 < np.abs(effect()).max() < 1.5, name
+    print("edit: ok")
 
     if len(sys.argv) > 1:
         from render import compute, deliver

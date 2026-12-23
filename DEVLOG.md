@@ -70,3 +70,12 @@ The editor can now propagate a manual calibration through a moving shot. The bro
 - To put a shape behind the players, no depth is needed. What is painted on the ground is behind whatever stands on it, so cutting out their outline is always right.
 - The distances are measured in the replay, not written by hand: the video cannot say something that the reconstruction does not show.
 - Next: place the 20 s before the switch of play, then compute the remaining shots of the Porro video.
+
+## 2026-12-23 — The whole goal, and the first edited video
+
+- The highlights show the goal in a single shot of 49 s. The camera was solved picture by picture on the lines of the pitch, the players were detected, and each identity was checked by eye on about 60 pictures. This was done with throw-away scripts: a clean version is Phase 3 to 5.
+- Measuring changed the story. The hand-placed version suggested a team that had stopped running. In fact five French players ran 253 m in 19 s without winning the ball, one pass put them all behind it, and only then did they walk. The script now says that.
+- It also corrected three details: Porro shoots with his right foot, the ball goes in low in the middle of the goal, and Koné does follow him at first.
+- New camera: behind the team that attacks. In a portrait picture the length of the pitch goes up the screen, so players are twice as large as with the broadcast camera and passes forward go up.
+- `montage.py` edits the video from a list of clips. Each clip has its own clock, starting at zero: lengthening one moves the rest, and nothing gets out of step. The subtitles look for the pauses in the voice and match them with the punctuation, so another recording can replace the first one.
+- Next: record the real voice, publish, then start the next action.

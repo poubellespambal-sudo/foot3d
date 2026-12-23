@@ -56,11 +56,14 @@ window.sceneExport = (() => {
 
   // One shot of an edited video: the shot decides the clock, not the replay.
   // stops: [{at: replay seconds, hold: seconds}], freeze-frames.
-  // camera: one of the engine's, or a list of places [{time, pos, look, fov}]
-  // in metres on the pitch (x, y, height): one place = a fixed camera, several
-  // = the camera glides from one to the next. "time" is in seconds of the clip.
+  // camera: one of the engine's, or
+  // - a list of places [{time, pos, look, fov}] in metres on the pitch (x, y,
+  //   height): one place = a fixed camera, several = the camera glides from one
+  //   to the next. "time" is in seconds of the clip.
+  // - {follow, offset, fov, smooth}: it stays at the same distance (offset, in
+  //   metres) from the ball, a player, or the middle of several.
   function clipShot({camera: view, subject, from, to, speed = 1, stops = [], fps}) {
-    const places = Array.isArray(view) ? view : null, out = [], last = Math.max(from, to ?? R.duration);
+    const places = Array.isArray(view) ? view : null, chase = view?.follow ? view : null, own = places || chase, out = [], last = Math.max(from, to ?? R.duration);
     const waiting = [...stops].sort((a, b) => a.at - b.at);
     if (subject) $('subject').value = subject;
     if (places) PRESETS.montage = () => {
@@ -69,11 +72,16 @@ window.sceneExport = (() => {
       firstFrame = true;                                       // be there at once, no glide of the engine's own
       return {pos: between('pos'), look: between('look'), fov: mix(a.fov, b.fov, u)};
     };
-    setCam(places ? 'montage' : view); seek(from);
+    if (chase) PRESETS.montage = () => {
+      const target = steadyPlace([].concat(chase.follow), t, (chase.smooth ?? .8) * speed), [dx, dy, dz] = chase.offset;
+      firstFrame = true;
+      return {pos: toWorld(target.x + dx, target.y + dy, dz), look: toWorld(target.x, target.y, .9), fov: chase.fov ?? 40};
+    };
+    setCam(own ? 'montage' : view); seek(from);
     const shoot = dt => {
       updateScene(t); updateCamera(dt ? 1 / fps : 0);
       const f = {t, dt, ...lens(), ball: R.ball.scale.x};
-      f.focus = subject && (places || view === 'field') ? headDepth(subject, f) : camera.position.distanceTo(R.ballPos);
+      f.focus = subject && (own || view === 'field') ? headDepth(subject, f) : camera.position.distanceTo(R.ballPos);
       out.push(f);
     };
     for (let now = from; now <= last + 1e-6 && out.length < 20000; now += speed / fps) {
@@ -89,8 +97,23 @@ window.sceneExport = (() => {
     return out;
   }
 
-  // A low camera beside the ball, in slow motion around the contact.
-  function strikeShot({subject, from, fps}) {
+  // Where the ball ("ball") or the middle of some players is, averaged over the
+  // seconds around t: a camera operator does not follow every jolt.
+  function steadyPlace(who, t, seconds) {
+    const sum = {x: 0, y: 0}; let total = 0;
+    for (let k = -12; k <= 12; k++) {
+      const w = Math.exp(-.5 * (k / 5) ** 2);
+      for (const id of who) {
+        const p = sampleAt(id === 'ball' ? R.tracks.ball : R.tracks.players.get(id).samples, clamp(t + k / 5 * seconds, 0, R.duration), ['x', 'y'], ['x', 'y']);
+        sum.x += w * p.x; sum.y += w * p.y; total += w;
+      }
+    }
+    return {x: sum.x / total, y: sum.y / total};
+  }
+
+  // A low camera beside the ball, in slow motion around the contact: 3 s, or
+  // only a part of it (part: [start, end], in seconds of the clip).
+  function strikeShot({subject, from, fps, part}) {
     const [id, a, e] = strongestStrike(subject, from), N = 3 * fps;
     const pace = k => 1 - .66 * smooth(-.36, -.16, k) * (1 - .62 * smooth(.34, .55, k));
     const out = [], hips = [], others = [];
@@ -130,7 +153,7 @@ window.sceneExport = (() => {
       f.focus = headDepth(id, f);
       delete f.k;
     }
-    return shot;
+    return part ? shot.slice(Math.round(part[0] * fps), Math.round(part[1] * fps)) : shot;
   }
   function strongestStrike(subject, from) {
     let best = null;

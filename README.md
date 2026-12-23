@@ -23,9 +23,9 @@ The engine replays recorded positions. Running comes from motion capture, kicks 
 
 ## Build an action by hand: the editor
 
-Open `editor/index.html` in Chrome, Edge or Firefox. The original formation remains available. Under **Nouveau**, choose **19′** for Cucurella’s cross and the Digne–Yamal duel, **21′** for Oyarzabal’s penalty, or **57′** for Porro’s one-two with Olmo. The menu shows the running match clock. Press **Voir en 3D**, then **Lecture**. Open **Modèles 3D** to inspect an actor. JSON exports retain the editable keys.
+Open `editor/index.html` in Chrome, Edge or Firefox. The original formation remains available. Under **Nouveau**, choose **19′** for Cucurella’s cross and the Digne–Yamal duel, **21′** for Oyarzabal’s penalty, or **57′** for Porro’s goal, from Laporte’s first pass to the net (49 s). The menu shows the running match clock. Press **Voir en 3D**, then **Lecture**. Open **Modèles 3D** to inspect an actor. JSON exports retain the editable keys.
 
-These are manually staged excerpts, with estimated positions, ball heights and movements outside the broadcast frame. The video offsets (74, 134, 381 seconds) refer to the supplied highlights only. Load the same file locally to compare. Neither the footage nor tracking data from a provider ships with the project. Verify distances against calibrated frames before quoting them.
+The first two are manually staged excerpts, with estimated positions, ball heights and movements outside the broadcast frame. For the third, the camera was solved on the lines of the pitch and the players measured five times per second: 0.3 to 0.6 m of error, except for players outside the frame, who are estimated (listed at the top of `editor/porro.js`). The video offsets (74, 134, 343 seconds) refer to the supplied highlights only. Load the same file locally to compare. Neither the footage nor tracking data from a provider ships with the project. Verify distances against calibrated frames before quoting them.
 
 ### Player studio
 
@@ -95,7 +95,8 @@ Options: `--quality low|medium|high|ultra`, `--camera tv|follow|top|gk|field`, `
 
 ```sh
 python render/render.py data/example_counter_attack.json --camera strike -o videos/strike.mp4
-python render/video.py render/videos/porro.json      # all the shots of a video, with arrows and distances
+python render/video.py render/videos/porro.json              # all the shots of a video, with arrows and distances
+python render/montage.py render/videos/porro-montage.json    # the edited video: voice, subtitles, figures, sound
 ```
 
 ### Development
@@ -171,7 +172,7 @@ Each phase ends with a concrete result you can see.
 - [x] Click to place the 22 players and the ball at a few key moments (with a 4-point calibration to click players' feet on the video)
 - [x] Export to `replay.json`, with a 3D preview in the editor
 - [x] Rebuild Porro’s final combination with Olmo and the finish
-- [ ] Reconstruct and verify the preceding possession separately
+- [x] Reconstruct and verify the preceding possession separately
 - [ ] Produce and publish the first 3 videos
 
 **Done when:** a real action goes from clip to published video in under 2 hours.

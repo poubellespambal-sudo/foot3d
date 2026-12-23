@@ -56,6 +56,8 @@ def main(args):
                    "speed": shot.get("speed", 1), "stops": shot.get("stops", []), "fps": FPS}
         if camera == "strike":
             request = {"camera": camera, "subject": shot.get("subject"), "from": shot["from"], "to": None, "fps": FPS}
+            if "part" in shot:
+                request["part"] = shot["part"]
         aperture = shot.get("aperture", APERTURE.get(camera) if isinstance(camera, str) else None)
         only = [round(t * FPS) for t in args.at] if args.at else None
         files = output.with_suffix(".frames")

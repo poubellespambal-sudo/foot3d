@@ -1,0 +1,128 @@
+{
+  "replay": "../../data/france-espagne-porro.json",
+  "teams": ["FRA", "ESP"],
+  "minute": "57'",
+  "lines": {
+    "01": "Ce but, la France l'a pris",
+    "02": "avant même que l'Espagne attaque.",
+    "03": "Demi-finale, 58e minute. L'Espagne mène *1-0*, et les Bleus vont craquer. Je te montre.",
+    "04": "Jusque-là, la France, c'est *2 tirs* en une heure. *Zéro cadré*.",
+    "05": "Regarde l'action, depuis le tout début.",
+    "06a": "Laporte. Rodri. Fabián. Porro. Rodri. Porro. Et retour à *Laporte*.",
+    "06b": "*6 passes* en 19 secondes, pour revenir au point de départ.",
+    "07": "Porro pouvait accélérer. Il rejoue derrière. *Exprès*.",
+    "08a": "Parce que pendant ce temps, la France *court*. Doué sprinte à *26 à l'heure* sur Porro, Dembélé sort sur Rodri.",
+    "08b": "À cinq, ils avalent *250 mètres*. Pour rien.",
+    "08c": "Et là, *une seule passe*. Laporte trouve Olmo. *5 Français* éliminés.",
+    "08d": "Olmo avance, l'Espagne centre, récupère, et recommence.",
+    "09": "Maintenant, regarde *Tchouaméni*. L'Espagne fait tourner. Lui, il est à 6 à l'heure. *Il marche*.",
+    "10": "La défense est basse, à *19 mètres* du but. Et le milieu est collé juste devant, à *6 mètres*.",
+    "11": "Le bloc est compact. L'espace, ce n'est pas le problème. Le problème, c'est *qui court*.",
+    "13a": "Porro donne à Olmo, et file. *Deux Français* sont à deux mètres de lui.",
+    "13b": "Doué *s'arrête*. Koné trottine. Trois secondes plus tard, Porro est *tout seul*.",
+    "14": "Remise, frappe du droit, Maignan battu.",
+    "15": "La France a couru quand *ça ne servait à rien*. Et elle a marché quand *il fallait courir*.",
+    "16": "L'Espagne ne t'attaque pas, elle te *fatigue*. Est-ce qu'il existait un monde où la France *battait* cette Espagne ?"
+  },
+  "clips": [
+    {
+      "shot": "01-frappe", "from": 0, "length": 1.52, "zoom": [1, 1.08], "focus": [0.5, 0.4], "flash": [0.8],
+      "voice": [["01", 0.04]], "sounds": [["boom", 0], ["kick", 0.8, 1.2]]
+    },
+    {
+      "shot": "13-porro-file", "from": 5.8, "speed": -1.75, "length": 1.6, "look": "rewind",
+      "voice": [["02", 0.08]], "sounds": [["whoosh", 0, 1.4], ["whoosh", 0.6, 1.2], ["whoosh", 1.15, 1.4]],
+      "texts": [{"text": "45 s plus tôt", "at": 0.1, "y": 420, "size": 150, "card": "#0c1018"}]
+    },
+    {
+      "shot": "05-construction", "from": 0, "speed": 0, "length": 3.1, "zoom": [1, 1.1], "focus": [0.45, 0.45], "punch": true,
+      "voice": [["03", 0.12]], "sounds": [["boom", 0]], "score": [[0, "0-1"]], "score_appears": true
+    },
+    {
+      "shot": "05-construction", "from": 0, "speed": 0, "length": 2.68, "zoom": [1.5, 1.62], "focus": [0.3, 0.45], "punch": true, "score": [[0, "0-1"]], "sounds": [["whoosh", -0.0, 0.8]]
+    },
+    {
+      "shot": "04-mbappe", "from": 0, "length": 4.0, "zoom": [1, 1.1], "focus": [0.6, 0.45], "punch": true, "score": [[0, "0-1"]],
+      "voice": [["04", 0.1]], "sounds": [["whoosh", 0], ["boom", 1.0], ["boom", 2.3], ["click", 3.2]],
+      "texts": [
+        {"text": "# tirs", "count": 2, "runs": 0.3, "at": 1.0, "y": 380, "size": 230, "color": "yellow"},
+        {"text": "0 cadré", "at": 2.3, "y": 610, "size": 180, "color": "red"},
+        {"text": "et 0,3 xG sur tout le match", "at": 3.2, "y": 760, "size": 64}
+      ]
+    },
+    {
+      "shot": "05-construction", "from": 0, "length": 9.56, "punch": true, "score": [[0, "0-1"]],
+      "voice": [["05", 0.05]], "map": {"from": 0, "speed": 2, "to": 19}, "chrono": {"from": 0, "speed": 2, "to": 19},
+      "counter": {"label": "PASSES", "times": [0.48, 1.66, 3.09, 6.08, 6.69, 7.09]},
+      "sounds": [["whoosh", 0], ["click", 0.48], ["click", 1.66], ["click", 3.09], ["click", 6.08], ["click", 6.69], ["click", 7.09]]
+    },
+    {
+      "shot": "06-six-passes", "from": 0, "length": 7.2, "zoom": [1, 1.06], "focus": [0.45, 0.45], "punch": true, "score": [[0, "0-1"]],
+      "voice": [["06a", 0.05], ["06b", 3.85]],
+      "sounds": [["boom", 0], ["click", 0.5], ["click", 1.0], ["click", 1.5], ["click", 2.0], ["click", 2.5], ["click", 3.2]],
+      "texts": [{"text": "# passes en 19 s", "count": 6, "runs": 0.5, "at": 3.9, "y": 330, "size": 130, "color": "orange"}]
+    },
+    {
+      "shot": "07-option-ignoree", "from": 0, "length": 2.92, "zoom": [1, 1.12], "focus": [0.35, 0.45], "punch": true, "score": [[0, "0-1"]],
+      "voice": [["07", 0.06]], "sounds": [["whoosh", 0], ["click", 0.7], ["click", 1.6]]
+    },
+    {
+      "shot": "08a-pressing", "from": 0, "length": 5.92, "punch": true, "score": [[0, "0-1"]],
+      "voice": [["08a", 0.06]], "sounds": [["whoosh", 0], ["click", 1.6], ["click", 3.7]]
+    },
+    {
+      "shot": "08b-courses", "from": 0, "length": 3.0, "zoom": [1, 1.1], "focus": [0.45, 0.5], "punch": true, "score": [[0, "0-1"]],
+      "voice": [["08b", 0.1]], "sounds": [["whoosh", 0], ["boom", 2.0]],
+      "texts": [
+        {"text": "# m", "count": 253, "runs": 1.5, "at": 0.3, "y": 360, "size": 230, "color": "red"},
+        {"text": "courus à cinq, en 19 s", "at": 0.6, "y": 510, "size": 70}
+      ]
+    },
+    {
+      "shot": "08c-une-passe", "from": 0, "length": 4.36, "zoom": [1, 1.06], "focus": [0.5, 0.45], "punch": true, "score": [[0, "0-1"]],
+      "voice": [["08c", 0.1]], "sounds": [["whoosh", 0], ["kick", 0.05], ["click", 2.8], ["click", 2.9], ["click", 3.0], ["click", 3.1], ["click", 3.2], ["boom", 3.0]],
+      "texts": [{"text": "1 passe = 5 joueurs éliminés", "at": 3.0, "y": 330, "size": 84, "card": "#ff3b30"}]
+    },
+    {
+      "shot": "08d-remontee", "from": 0, "length": 3.32, "punch": true, "score": [[0, "0-1"]], "badge": "×5",
+      "voice": [["08d", 0.1]], "sounds": [["whoosh", 0, 1.2]], "map": {"from": 21.8, "speed": 5, "to": 38.2}
+    },
+    {
+      "shot": "09-tchouameni", "from": 0, "length": 5.0, "punch": true, "score": [[0, "0-1"]],
+      "voice": [["09", 0.1]], "sounds": [["whoosh", 0], ["click", 0.8]]
+    },
+    {
+      "shot": "10-alignement", "from": 0, "length": 5.4, "zoom": [1, 1.05], "focus": [0.5, 0.45], "punch": true, "score": [[0, "0-1"]],
+      "voice": [["10", 0.08]], "sounds": [["boom", 0], ["click", 1.2], ["click", 3.0], ["click", 4.1]]
+    },
+    {
+      "shot": "10-alignement", "from": 5.5, "length": 4.5, "zoom": [1.05, 1.2], "focus": [0.1, 0.55], "score": [[0, "0-1"]],
+      "voice": [["11", 0.08]], "sounds": [["click", 0.1], ["click", 2.9], ["click", 3.1], ["click", 3.3]]
+    },
+    {
+      "shot": "13-porro-file", "from": 0, "length": 7.4, "punch": true, "score": [[0, "0-1"]],
+      "voice": [["13a", 0.06], ["13b", 3.62]], "sounds": [["whoosh", 0], ["click", 1.8], ["click", 2.1], ["kick", 3.0, 0.7], ["click", 3.3], ["click", 4.2], ["boom", 5.8]]
+    },
+    {
+      "shot": "01-frappe", "from": 0, "length": 0.84, "music": false, "score": [[0, "0-1"]],
+      "voice": [["14", 0.0]], "sounds": [["kick", 0.8, 1.3]]
+    },
+    {
+      "shot": "14-but", "from": 0.35, "length": 2.4, "music": false, "score": [[0, "0-1"], [0.55, "0-2"]], "flash": [0.5],
+      "sounds": [["boom", 0.5, 1.2], ["roar", 0.5]]
+    },
+    {
+      "shot": "15-doue", "from": 0, "length": 4.6, "zoom": [1, 1.1], "focus": [0.5, 0.5], "punch": true, "score": [[0, "0-2"]],
+      "voice": [["15", 0.2]], "sounds": [["whoosh", 0]]
+    },
+    {
+      "shot": "01-frappe", "from": 0.9, "speed": 0, "length": 6.4, "look": "dark", "zoom": [1.1, 1.2],
+      "voice": [["16", 0.2]], "sounds": [["boom", 0]], "subtitles": 1000,
+      "texts": [
+        {"text": "Et toi, tu en penses quoi ?", "at": 4.2, "y": 620, "size": 92, "card": "#ff8a1f"},
+        {"text": "Analyse inspirée de Wiloo", "at": 0.6, "y": 1420, "size": 50},
+        {"text": "Reconstruction 3D, positions relevées sur la vidéo du match", "at": 0.6, "y": 1490, "size": 40}
+      ]
+    }
+  ]
+}
