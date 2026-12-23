@@ -11,6 +11,14 @@ function matchKits() {
   return {home:kit('fra26'), away:kit('esp26')};
 }
 
+// The solved TV camera, in the format the editor uses for its own tracking.
+function porroCamera() {
+  const segments=PORRO_ACTION.camera.map(({pitch,samples})=>({pitch,samples:samples.map(([t,...uv])=>
+    ({t,img:pitch.map((_,i)=>[uv[2*i],uv[2*i+1]])}))}));
+  const start=segments[0].samples[0].t, end=segments.at(-1).samples.at(-1).t;
+  return {w:640,h:360,start,end,partial:false,segments};
+}
+
 function matchProject(action) {
   const P = emptyProject();
   P.teams = matchKits();
@@ -128,52 +136,47 @@ function matchProject(action) {
     pauseAt(4.39,'Maignan part de l’autre côté.',focus('H16'));
     slow(3.7,4.85,.45);
   } else if (action==='porro') {
-    P.title='France – Espagne · Porro donne et file dans le dos des Bleus';
-    P.duration=10.6; P.video.offset=381; P.score=[0,1];
-    const times=[0,2.4,5,6.3,8.5,10.6];
-    formation('home',times,[
-      [16,102,33, 102,32.6, 101.8,32, 101,31.8, 98.4,31.9, 98.1,32],
-      [5,82,50, 82,48, 82,45, 83,44, 88,42, 90,41],
-      [26,88,41, 89,40, 89,39, 88,37.5, 96,35.8, 103,35],
-      [4,87,33, 88,32, 88,31, 87.6,31.3, 92,31, 95,31],
-      [3,86,16, 86,14, 86,12, 86,12, 87,13, 87,14],
-      [8,81,39, 82,39, 83,37, 83.8,36, 87,34, 89,33],
-      [6,74,25, 74,22, 77.3,18.5, 81,22.5, 83,25, 83,27],
-      [11,70,48, 70,45, 71,42, 72,40, 75,38, 76,36],
-      [20,80,19, 80,16, 81,17, 81.5,19, 83.8,22, 84,23],
-      [7,67,31, 66,30, 65,31, 65,32, 66,32, 67,33],
-      [10,58,43, 58,41, 59,40, 59,40, 60,39, 61,38],
-    ]);
-    formation('away',times,[
-      [23,23,34, 24,34, 24,34, 25,34, 25,34, 25,34],
-      [14,54,46, 55,46, 55,45, 56,45, 57,44, 58,43],
-      [22,56,22, 56,21, 57,21, 57,21, 58,21, 58,21],
-      [24,67,57, 68,56, 69,55, 70,54, 71,52, 72,51],
-      [16,66,33, 67,32, 68,31, 68,31, 69,31, 70,32],
-      [8,71.5,24, 71,22, 73,18, 74,18, 76,20, 78,21],
-      [15,85,41, 85,41, 85,40, 86,39, 92,39, 98,39],
-      [19,86,8, 86,9, 84,10, 84,10, 85,10, 86,10],
-      [21,84,26, 85,25, 84,24, 82.4,26.8, 84.5,29, 86,31],
-      [10,85,34, 85,33, 85.5,31.8, 86.4,30.5, 87.4,30.5, 87.8,30.7],
-      [12,78,10, 77,12, 78.9,18, 83,23, 95.1,29, 100,28.6],
-    ]);
-    key('A8',.72,72.6,23.1); key('A12',3.6,76.8,13.7);
-    key('A12',5.64,80.34,20.46); key('A12',7.6,90.22,26.8);
-    key('A10',6.82,86.96,30.45); key('A10',7.28,87.36,30.5);
-    key('H4',6.82,88.4,31.1); key('H16',9.15,97.9,31.7);
-    ids.A10.motion={type:'fall',t:6.34,touch:{t:6.26,side:-1}};
-    ids.A12.motion={touch:{t:8.52,side:1}};
-    carry(0,'A8'); carry(.72,'A8',.08); carry(2.4,'A12'); carry(5.64,'A12',.06);
-    ball(6.26,86.78,30.14,.04,.32); ball(7.63,90.91,27.08,.04,.07);
-    carry(8.15,'A12'); ball(8.52,95.74,29.24,.02,.19);
-    ball(9.04,105.15,36.26,.56); ball(9.13,106.64,36.74,.47);
-    ball(9.43,106,36.12,0,.24); ball(9.92,105.55,35.6,0,.08); ball(10.6,105.28,35.4);
-    mark(.72,'Renversement côté droit'); mark(2.4,'Porro temporise'); mark(5.64,'Porro trouve Olmo');
-    mark(6.26,'Remise en une touche'); mark(7.63,'Porro dans la surface'); mark(8.52,'Frappe croisée'); mark(9.04,'But du 0–2');
-    pauseAt(3.65,'Yamal reste large. Où est Digne ?',focus('A19'));
-    pauseAt(5.64,'Observe Porro juste après sa passe.',{type:'arrow',style:'run',from:[80.4,20.5],to:[91,27],curve:-.09});
-    pauseAt(6.75,'La remise élimine les deux milieux.',{type:'zone',center:[91,27],radius:3.3,color:'#ffda56'});
-    slow(5.76,8.9,.55);
+    // The whole action, from Laporte to the net. See porro.js for the source
+    // of the positions; the ball is keyed pass by pass from the same picture.
+    P.title='France – Espagne · Le but de Porro, de Laporte au 0-2';
+    P.duration=PORRO_ACTION.duration; P.video.offset=PORRO_ACTION.offset; P.score=[0,1];
+    P.reconstruction='Reconstitution tactique : positions mesurées sur l’image télé (à 0,5 m près), joueurs hors champ et hauteurs du ballon estimés.';
+    for (const [team,prefix,order] of [['home','H',[16,5,26,4,3,8,6,11,20,7,10]],['away','A',[23,14,22,24,16,8,15,19,21,10,12]]])
+      formation(team,[],order.map(num=>[num]));
+    for (const [ref,flat] of Object.entries(PORRO_ACTION.tracks))
+      for (let i=0; i<flat.length; i+=3) P.keys[ids[ref].uid].push({t:flat[i],x:flat[i+1],y:flat[i+2]});
+    P.cameraTrack=porroCamera();
+    ids.A10.motion={type:'fall',t:44.24,touch:{t:44.16,side:-1}};
+    ids.A12.motion={touch:{t:46.56,side:-1}};
+    ids.H16.motion={type:'dive',t:46.62,side:1};
+    // Around the Spanish box: six passes, back to Laporte.
+    carry(0,'A14'); carry(.96,'A14'); carry(1.8,'A16');
+    carry(3.32,'A16'); carry(4.84,'A8');
+    carry(6.18,'A8'); ball(7.2,23.6,9.6); carry(8.16,'A12');
+    carry(12.16,'A12',.5); carry(12.92,'A16');
+    carry(13.38,'A16'); carry(14.08,'A12');
+    carry(14.18,'A12'); carry(15.52,'A14');
+    // Laporte breaks the press, Olmo carries, Baena, Rodri.
+    carry(19.04,'A14'); carry(20.84,'A10');
+    carry(25.4,'A10',.4); carry(26.72,'A15');
+    carry(30.52,'A15'); carry(31.64,'A16');
+    // Rodri's ball into the box, headed away by Digne, picked up by Fabián.
+    carry(32.48,'A16',1.9); ball(34.08,95.3,24.2,1.8,3.8); ball(35.8,75.6,33.4,.9); carry(36.08,'A8');
+    // The switch to Porro, his one-two with Olmo and the finish.
+    carry(38.4,'A8'); carry(40.28,'A12');
+    carry(43.26,'A12',.3); ball(44.16,85.75,29.55,.05,.55); ball(44.88,87.75,25.35,0,.15);
+    ball(45.8,90.5,25.1); ball(46.56,94.1,26.75,.02);
+    ball(46.96,105.1,33.95,.2); ball(47.04,106.6,34.6,.16); ball(47.5,106.1,33.4); ball(49,105.8,32.8);
+    mark(.96,'Laporte joue en arrière sur Rodri'); mark(3.32,'Rodri pour Fabián'); mark(6.18,'Fabián pour Porro');
+    mark(12.16,'Porro s’en sort et rend à Rodri'); mark(13.38,'Rodri retrouve Porro'); mark(14.18,'Porro rejoue sur Laporte');
+    mark(19.04,'Laporte casse la pression : Olmo'); mark(25.4,'Olmo écarte sur Baena'); mark(30.52,'Baena revient vers Rodri');
+    mark(32.48,'Rodri dans la surface'); mark(34.08,'Digne repousse de la tête'); mark(36.08,'Fabián récupère');
+    mark(38.4,'Renversement vers Porro'); mark(43.26,'Porro trouve Olmo'); mark(44.16,'Remise en une touche');
+    mark(46.56,'Frappe de Porro'); mark(46.96,'But du 0–2');
+    pauseAt(14.6,'Six passes devant sa surface, retour à Laporte.',focus('A14'));
+    pauseAt(19.5,'La passe qui efface cinq Français.',{type:'arrow',from:[35.5,45.5],to:[51.5,46.5],curve:0});
+    pauseAt(43.3,'Observe Porro juste après sa passe.',{type:'arrow',style:'run',from:[77.5,15.5],to:[90.5,24.5],curve:-.09});
+    slow(43.6,46.96,.55);
   } else throw new Error('Action inconnue');
   return P;
 }

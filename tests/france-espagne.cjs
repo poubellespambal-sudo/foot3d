@@ -13,7 +13,7 @@ const fs = require('node:fs');
     const errors = [], names = new Set();
     page.on('pageerror', e=>{console.error(e.message);errors.push(e.message)});
     await page.goto(pathToFileURL(path.resolve(process.argv[2])).href);
-    for(const [action,offset,score] of [['centre',74,0],['penalty',134,1],['porro',381,2]]) {
+    for(const [action,offset,score] of [['centre',74,0],['penalty',134,1],['porro',343,2]]) {
       await page.selectOption('#newSel',action);
       const replay=await page.evaluate(()=>foot3dEditor.buildReplay());
       const P=replay.editor;

@@ -17,7 +17,7 @@ from build import assemble, offline_argument  # noqa: E402  (engine/build.py)
 def build(offline=False, action=""):
     template = (HERE / "template.html").read_text(encoding="utf-8")
     template = template.replace("/* include: squads.js */", (HERE.parent / "engine/src/squads.js").read_text(encoding="utf-8"))
-    for module in ("camera-motion.js", "camera-tracking.js", "france-espagne.js"):
+    for module in ("camera-motion.js", "camera-tracking.js", "porro.js", "france-espagne.js"):
         include = f"/* include: {module} */"
         assert template.count(include) == 1
         template = template.replace(include, (HERE / module).read_text(encoding="utf-8"))
