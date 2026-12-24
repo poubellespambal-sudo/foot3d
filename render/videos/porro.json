@@ -93,13 +93,13 @@
     },
     {
       "name": "10-alignement",
-      "camera": [{"pos": [89, -24, 30], "look": [89.4, 23, 0], "fov": 49}], "quality": "high",
+      "camera": [{"pos": [87, -24, 30], "look": [87.4, 24.5, 0], "fov": 53}], "quality": "high",
       "from": 42.9, "stops": [{"at": 42.9, "hold": 11}],
       "annotations": [
         {"draw": "line", "players": ["H5", "H4", "H26", "H3"], "color": "red", "start": 0.2, "end": 5.5, "appear": 0.8},
         {"draw": "measure", "from": ["H5", "H26", "H4", "H3"], "to": "goal", "y": 18, "color": "red", "start": 1.2, "end": 5.5, "appear": 0.6},
         {"draw": "line", "players": ["H8", "H6"], "color": "orange", "start": 3, "end": 5.5, "appear": 0.6},
-        {"draw": "measure", "from": ["H8", "H6"], "to": ["H5", "H26", "H4", "H3"], "y": 28, "color": "orange", "start": 4.1, "end": 5.5, "appear": 0.4},
+        {"draw": "measure", "from": ["H8", "H6"], "to": ["H5", "H26", "H4", "H3"], "y": 22, "color": "orange", "start": 4.1, "end": 5.5, "appear": 0.4},
         {"draw": "zone", "players": ["H5", "H26", "H4", "H3", "H8", "H6"], "color": "orange", "start": 5.6, "end": 8, "appear": 0.6},
         {"draw": "ring", "player": "H20", "color": "red", "start": 8.4},
         {"draw": "ring", "player": "H6", "color": "red", "start": 8.6},

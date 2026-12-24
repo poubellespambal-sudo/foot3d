@@ -15,7 +15,7 @@
     "08b": "À cinq, ils avalent *250 mètres*. Pour rien.",
     "08c": "Et là, *une seule passe*. Laporte trouve Olmo. *5 Français* éliminés.",
     "08d": "Olmo avance, l'Espagne centre, récupère, et recommence.",
-    "09": "Maintenant, regarde *Tchouaméni*. L'Espagne fait tourner. Lui, il est à 6 à l'heure. *Il marche*.",
+    "09": "Maintenant, regarde *Tchouaméni*. L'Espagne fait tourner. Lui, il est à 7 à l'heure. *Il marche*.",
     "10": "La défense est basse, à *19 mètres* du but. Et le milieu est collé juste devant, à *6 mètres*.",
     "11": "Le bloc est compact. L'espace, ce n'est pas le problème. Le problème, c'est *qui court*.",
     "13a": "Porro donne à Olmo, et file. *Deux Français* sont à deux mètres de lui.",
@@ -92,11 +92,11 @@
       "voice": [["09", 0.1]], "sounds": [["whoosh", 0], ["click", 0.8]]
     },
     {
-      "shot": "10-alignement", "from": 0, "length": 5.4, "zoom": [1, 1.05], "focus": [0.5, 0.45], "punch": true, "score": [[0, "0-1"]],
+      "shot": "10-alignement", "from": 0, "length": 5.4, "zoom": [1.08, 1.14], "focus": [0.2, 0.42], "punch": true, "score": [[0, "0-1"]],
       "voice": [["10", 0.08]], "sounds": [["boom", 0], ["click", 1.2], ["click", 3.0], ["click", 4.1]]
     },
     {
-      "shot": "10-alignement", "from": 5.5, "length": 4.5, "zoom": [1.05, 1.2], "focus": [0.1, 0.55], "score": [[0, "0-1"]],
+      "shot": "10-alignement", "from": 5.5, "length": 4.5, "zoom": [1.14, 1.32], "focus": [0.03, 0.55], "score": [[0, "0-1"]],
       "voice": [["11", 0.08]], "sounds": [["click", 0.1], ["click", 2.9], ["click", 3.1], ["click", 3.3]]
     },
     {
