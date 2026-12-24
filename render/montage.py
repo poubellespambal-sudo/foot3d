@@ -244,13 +244,13 @@ def information(frame, clip, t, video, small_map):
     if clip.get("chrono"):
         c = clip["chrono"]
         now = min(c["from"] + t * c.get("speed", 1), c["to"])
-        paste(frame, lettering(f"{now:.0f} s", 92, "white"), 170, 480)
+        paste(frame, lettering(f"{now:.0f} s", 92, "white"), 170, 570)
     if clip.get("counter"):
         c = clip["counter"]
         n = sum(at <= t for at in c["times"])
         if n:
             paste(frame, lettering(str(n), 210, "orange"), 170, 330, pop(t - sorted(c["times"])[n - 1], .2))
-            paste(frame, lettering(c["label"] if n > 1 else c["label"].rstrip("S"), 58, "white"), 170, 420)
+            paste(frame, lettering(c["label"] if n > 1 else c["label"].rstrip("S"), 58, "white"), 170, 455)
     if clip.get("badge"):
         paste(frame, lettering(clip["badge"], 74, "white", card="#0c1018"), 130, 320)
     for a in clip.get("texts", []):
@@ -287,7 +287,7 @@ def track(video, clips, voices, total):
     seconds = n / sound.RATE + .1
     background = sound.music(seconds)[:n] * band + sound.crowd(seconds)[:n]
     fade = np.clip((n - np.arange(n)) / (.8 * sound.RATE), 0, 1)
-    lower = 1 - .5 * np.clip(sound.loudness(voice, .3) / .05, 0, 1)      # quieter while someone speaks
+    lower = 1 - .62 * np.clip(sound.loudness(voice, .3) / .05, 0, 1)      # quieter while someone speaks
     return [(np.tanh(1.1 * (v + .8 * effects + g * background)) * fade).astype("f4") for v, g in ((voice, lower), (0 * voice, 1.))]
 
 

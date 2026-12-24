@@ -21,13 +21,16 @@
       "camera": [{"pos": [29, -14, 52], "look": [29, 29, 0], "fov": 50}], "quality": "high",
       "from": 15.5, "stops": [{"at": 15.5, "hold": 8}],
       "annotations": [
-        {"draw": "arrow", "path": {"of": "ball", "between": [0.96, 1.8]}, "color": "orange", "start": 0.5, "appear": 0.4},
-        {"draw": "arrow", "path": {"of": "ball", "between": [3.32, 4.84]}, "color": "orange", "start": 1.0, "appear": 0.4},
-        {"draw": "arrow", "path": {"of": "ball", "between": [6.18, 8.16]}, "color": "orange", "start": 1.5, "appear": 0.4},
-        {"draw": "arrow", "path": {"of": "ball", "between": [12.16, 12.92]}, "color": "orange", "start": 2.0, "appear": 0.4},
-        {"draw": "arrow", "path": {"of": "ball", "between": [13.38, 14.08]}, "color": "orange", "start": 2.5, "appear": 0.4},
-        {"draw": "arrow", "path": {"of": "ball", "between": [14.18, 15.52]}, "color": "orange", "start": 3.2, "appear": 0.5},
-        {"draw": "ring", "player": "A14", "color": "yellow", "start": 3.6, "label": "Laporte"}
+        {"draw": "arrow", "path": {"of": "ball", "between": [0.96, 1.8]}, "color": "orange", "start": 0.40, "appear": 0.35},
+        {"draw": "arrow", "path": {"of": "ball", "between": [1.8, 3.32]}, "color": "white", "dashed": true, "start": 0.7, "appear": 0.15},
+        {"draw": "arrow", "path": {"of": "ball", "between": [3.32, 4.84]}, "color": "orange", "start": 0.80, "appear": 0.35},
+        {"draw": "arrow", "path": {"of": "ball", "between": [4.84, 6.18]}, "color": "white", "dashed": true, "start": 1.1, "appear": 0.15},
+        {"draw": "arrow", "path": {"of": "ball", "between": [6.18, 8.16]}, "color": "orange", "start": 1.15, "appear": 0.4},
+        {"draw": "arrow", "path": {"of": "ball", "between": [8.16, 12.16]}, "color": "white", "dashed": true, "start": 1.45, "appear": 0.2},
+        {"draw": "arrow", "path": {"of": "ball", "between": [12.16, 12.92]}, "color": "orange", "start": 1.60, "appear": 0.3},
+        {"draw": "arrow", "path": {"of": "ball", "between": [13.38, 14.08]}, "color": "orange", "start": 1.95, "appear": 0.3},
+        {"draw": "arrow", "path": {"of": "ball", "between": [14.18, 15.52]}, "color": "orange", "start": 2.4, "appear": 0.5},
+        {"draw": "ring", "player": "A14", "color": "yellow", "start": 2.8, "label": "Laporte"}
       ]
     },
     {
@@ -45,7 +48,7 @@
       "camera": {"follow": ["H20", "A12"], "offset": [13, -15, 6], "fov": 36}, "quality": "fast",
       "from": 9.2, "to": 14.6,
       "annotations": [
-        {"draw": "ring", "player": "H20", "color": "red", "start": 1.6, "end": 3.6, "label": "Doué {speed} km/h"},
+        {"draw": "ring", "player": "H20", "color": "red", "start": 1.6, "end": 3.6, "label": "Doué 26 km/h"},
         {"draw": "ring", "player": "H7", "color": "red", "start": 3.7, "label": "Dembélé"}
       ]
     },

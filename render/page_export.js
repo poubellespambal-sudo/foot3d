@@ -89,8 +89,9 @@ window.sceneExport = (() => {
       shoot(speed / fps);
       while (waiting.length && waiting[0].at <= now + speed / fps / 2) {
         for (let n = Math.round(waiting.shift().hold * fps); n > 0; n--) {
-          const gliding = places?.some(p => (p.time || 0) > (out.length - 1) / fps);         // then each picture is different
-          if (gliding) shoot(0); else out.push({...out.at(-1), repeat: true});
+          shoot(0);                                            // the camera may still be gliding
+          const [a, b] = out.slice(-2), same = ['pos', 'look'].every(k => a[k].every((v, i) => Math.abs(v - b[k][i]) < 1e-6)) && a.fov === b.fov;
+          if (same) out[out.length - 1] = {...a, repeat: true};
         }
       }
     }
