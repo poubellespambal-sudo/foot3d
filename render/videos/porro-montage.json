@@ -24,6 +24,7 @@
     "15": "La France a couru quand *ça ne servait à rien*. Et elle a marché quand *il fallait courir*.",
     "16": "L'Espagne ne t'attaque pas, elle te *fatigue*. Est-ce qu'il existait un monde où la France *battait* cette Espagne ?"
   },
+  "speeds": {"01": 0.86, "02": 0.9, "05": 0.9, "06a": 1.14, "08d": 0.9, "14": 0.95},
   "clips": [
     {
       "shot": "01-frappe", "from": 0, "length": 1.52, "zoom": [1, 1.08], "focus": [0.5, 0.4], "flash": [0.84],
@@ -39,7 +40,7 @@
       "voice": [["03", 0.12]], "sounds": [["boom", 0]], "score": [[0, "0-1"]], "score_appears": true
     },
     {
-      "shot": "05-construction", "from": 0, "speed": 0, "length": 2.68, "zoom": [1.5, 1.62], "focus": [0.3, 0.45], "punch": true, "score": [[0, "0-1"]], "sounds": [["whoosh", -0.0, 0.8]]
+      "shot": "05-construction", "from": 0, "speed": 0, "length": 2.4, "zoom": [1.5, 1.62], "focus": [0.3, 0.45], "punch": true, "score": [[0, "0-1"]], "sounds": [["whoosh", -0.0, 0.8]]
     },
     {
       "shot": "04-mbappe", "from": 0, "length": 4.0, "zoom": [1, 1.1], "focus": [0.6, 0.45], "punch": true, "score": [[0, "0-1"]],
@@ -59,11 +60,11 @@
     {
       "shot": "06-six-passes", "from": 0, "length": 7.2, "zoom": [1, 1.06], "focus": [0.45, 0.45], "punch": true, "score": [[0, "0-1"]],
       "voice": [["06a", 0.05], ["06b", 3.85]],
-      "sounds": [["boom", 0], ["click", 0.4], ["click", 0.8], ["click", 1.15], ["click", 1.6], ["click", 1.95], ["click", 2.4]],
+      "sounds": [["boom", 0], ["click", 0.5], ["click", 1.02], ["click", 1.72], ["click", 2.08], ["click", 2.5], ["click", 2.8]],
       "texts": [{"text": "# passes en 19 s", "count": 6, "runs": 0.5, "at": 3.9, "y": 330, "size": 130, "color": "orange"}]
     },
     {
-      "shot": "07-option-ignoree", "from": 0, "length": 2.92, "zoom": [1, 1.1], "focus": [0.9, 0.5], "punch": true, "score": [[0, "0-1"]],
+      "shot": "07-option-ignoree", "from": 0, "length": 3.0, "zoom": [1, 1.1], "focus": [0.9, 0.5], "punch": true, "score": [[0, "0-1"]],
       "voice": [["07", 0.06]], "sounds": [["whoosh", 0], ["click", 0.7], ["click", 1.6]]
     },
     {
@@ -116,13 +117,12 @@
       "voice": [["15", 0.2]], "sounds": [["whoosh", 0]]
     },
     {
-      "shot": "01-frappe", "from": 0.9, "speed": 0, "length": 6.4, "look": "dark", "zoom": [1.1, 1.2],
-      "voice": [["16", 0.2]], "sounds": [["boom", 0]], "subtitles": 1000,
-      "texts": [
-        {"text": "Et toi, tu en penses quoi ?", "at": 4.2, "y": 620, "size": 92, "card": "#ff8a1f"},
-        {"text": "Analyse inspirée de Wiloo", "at": 0.6, "y": 1420, "size": 50},
-        {"text": "Reconstruction 3D, positions relevées sur la vidéo du match", "at": 0.6, "y": 1490, "size": 40}
-      ]
+      "shot": "06-six-passes", "from": 5, "length": 2.12, "zoom": [1.04, 1.12], "focus": [0.45, 0.45], "punch": true,
+      "voice": [["16", 0.12]], "sounds": [["boom", 0]]
+    },
+    {
+      "shot": "01-frappe", "from": 0, "speed": 0, "length": 3.0, "zoom": [1.18, 1], "focus": [0.5, 0.4], "punch": true,
+      "sounds": [["whoosh", 0, 0.8]], "subtitles": 340
     }
   ]
 }

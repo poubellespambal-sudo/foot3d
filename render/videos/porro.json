@@ -21,16 +21,16 @@
       "camera": [{"pos": [29, -14, 52], "look": [29, 29, 0], "fov": 50}], "quality": "high",
       "from": 15.5, "stops": [{"at": 15.5, "hold": 8}],
       "annotations": [
-        {"draw": "arrow", "path": {"of": "ball", "between": [0.96, 1.8]}, "color": "orange", "start": 0.40, "appear": 0.35},
-        {"draw": "arrow", "path": {"of": "ball", "between": [1.8, 3.32]}, "color": "white", "dashed": true, "start": 0.7, "appear": 0.15},
-        {"draw": "arrow", "path": {"of": "ball", "between": [3.32, 4.84]}, "color": "orange", "start": 0.80, "appear": 0.35},
-        {"draw": "arrow", "path": {"of": "ball", "between": [4.84, 6.18]}, "color": "white", "dashed": true, "start": 1.1, "appear": 0.15},
-        {"draw": "arrow", "path": {"of": "ball", "between": [6.18, 8.16]}, "color": "orange", "start": 1.15, "appear": 0.4},
-        {"draw": "arrow", "path": {"of": "ball", "between": [8.16, 12.16]}, "color": "white", "dashed": true, "start": 1.45, "appear": 0.2},
-        {"draw": "arrow", "path": {"of": "ball", "between": [12.16, 12.92]}, "color": "orange", "start": 1.60, "appear": 0.3},
-        {"draw": "arrow", "path": {"of": "ball", "between": [13.38, 14.08]}, "color": "orange", "start": 1.95, "appear": 0.3},
-        {"draw": "arrow", "path": {"of": "ball", "between": [14.18, 15.52]}, "color": "orange", "start": 2.4, "appear": 0.5},
-        {"draw": "ring", "player": "A14", "color": "yellow", "start": 2.8, "label": "Laporte"}
+        {"draw": "arrow", "path": {"of": "ball", "between": [0.96, 1.8]}, "color": "orange", "start": 0.50, "appear": 0.35},
+        {"draw": "arrow", "path": {"of": "ball", "between": [1.8, 3.32]}, "color": "white", "dashed": true, "start": 0.85, "appear": 0.15},
+        {"draw": "arrow", "path": {"of": "ball", "between": [3.32, 4.84]}, "color": "orange", "start": 1.02, "appear": 0.35},
+        {"draw": "arrow", "path": {"of": "ball", "between": [4.84, 6.18]}, "color": "white", "dashed": true, "start": 1.50, "appear": 0.15},
+        {"draw": "arrow", "path": {"of": "ball", "between": [6.18, 8.16]}, "color": "orange", "start": 1.72, "appear": 0.4},
+        {"draw": "arrow", "path": {"of": "ball", "between": [8.16, 12.16]}, "color": "white", "dashed": true, "start": 1.98, "appear": 0.2},
+        {"draw": "arrow", "path": {"of": "ball", "between": [12.16, 12.92]}, "color": "orange", "start": 2.08, "appear": 0.3},
+        {"draw": "arrow", "path": {"of": "ball", "between": [13.38, 14.08]}, "color": "orange", "start": 2.50, "appear": 0.3},
+        {"draw": "arrow", "path": {"of": "ball", "between": [14.18, 15.52]}, "color": "orange", "start": 2.80, "appear": 0.5},
+        {"draw": "ring", "player": "A14", "color": "yellow", "start": 3.2, "label": "Laporte"}
       ]
     },
     {

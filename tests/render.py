@@ -104,6 +104,9 @@ with tempfile.TemporaryDirectory() as tmp:
     said = np.concatenate([speech(1.4), np.zeros(sound.RATE // 2), speech(.6)])        # the first phrase is slow, the pause says so
     starts = {text: start for start, text in montage.subtitles("Une passe. Et le but.", said)[0]}
     assert abs(starts["Une passe"]) < .1 and abs(starts["Et le but"] - 1.9) < .1, starts
+    said = np.concatenate([speech(1.4), np.zeros(sound.RATE // 4), speech(.06), np.zeros(sound.RATE // 4), speech(1.4)])      # a last consonant in the middle of a pause
+    assert abs(montage.subtitles("Une seule passe. Cinq joueurs.", said)[0][1][0] - 1.96) < .1, "one pause, not two"
+    assert [start for start, _ in montage.subtitles("Une passe. Et le but.", said, [0, .7])[0]][1] == .7, "cues decide when there are some"
     empty = np.zeros((H, W, 3), np.uint8)
     board = {"score": [[0, "0-0"], [1, "0-1"]], "score_appears": True, "texts": [{"text": "# passes", "count": 6, "at": 0, "y": 300}]}
     for t in (0, .04, 1):

@@ -79,7 +79,9 @@ python render/montage.py render/videos/porro-montage.json --at 12.5 40          
 python render/montage.py render/videos/porro-montage.json                          # the video, with and without the voice
 ```
 
-It reads the MP4 files of `video.py`, so changing a text or a duration takes a minute or two. To use your own voice, record one file per line of the script (`01.m4a`, `02.m4a`...) and give their folder with `--voice`. The subtitles find the pauses in each recording, so they stay in time.
+It reads the MP4 files of `video.py`, so changing a text or a duration takes a minute or two. To use your own voice, record one file per line of the script (`01.m4a`, `02.m4a`...) and give their folder with `--voice`. The subtitles find the pauses in each recording, so they stay in time. If they get one wrong, write when each phrase of that line starts in a `cues.json` next to the recordings: `{"06a": [0, 0.57, 1.09]}`.
+
+`voice.py` uses Supertonic 3, a free model that runs without a graphics card. `--speaker` picks a voice, `M1` to `M5` for men and `F1` to `F5` for women. `speeds` in the montage makes one line faster or slower.
 
 | Clip | Meaning |
 | --- | --- |

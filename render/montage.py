@@ -96,30 +96,49 @@ def cut_evenly(phrase, longest=20):
     return groups
 
 
-def subtitles(text, voice):
-    """A few words at a time: [(seconds, words)]. The pauses of the voice tell where each phrase starts."""
+def subtitles(text, voice, cues=None):
+    """A few words at a time: [(seconds, words)]. The pauses of the voice tell where each phrase starts, or cues do."""
     phrases = [p.strip() for p in re.findall(r"[^.,…!?:]+[.,…!?:]*", text) if re.search(r"\w", p)]
     weights = np.array([reading_time(p) for p in phrases])
     level = sound.loudness(voice, .05)
     quiet = level < .08 * np.percentile(level, 95)
     first, last = np.flatnonzero(~quiet)[[0, -1]] / sound.RATE
     edges = np.flatnonzero(np.diff(np.concatenate([[0], quiet.astype("i1"), [0]]))) / sound.RATE
-    pauses = [(a, b, 0) for a, b in zip(edges[::2], edges[1::2]) if b - a > .07 and a > first and b < last]
+    pauses = []
+    for a, b in zip(edges[::2], edges[1::2]):
+        if a > first and b < last:
+            if pauses and a - pauses[-1][1] < .14:               # a breath or a last consonant does not cut a pause in two
+                a = pauses.pop()[0]
+            pauses.append((a, b, 0))
+    pauses = [p for p in pauses if p[1] - p[0] > .035]
     # Which pauses are the ends of phrases? The ones that agree best with the
-    # length of the text. If there was no pause there, the text alone decides.
-    guess = first + np.cumsum(weights)[:-1] / weights.sum() * (last - first)
-    pauses = sorted(pauses + [(g, g, .4) for g in guess])
-    cost = np.full((len(phrases), len(pauses) + 1), np.inf)
-    cost[0] = 0
-    for i, g in enumerate(guess, 1):
-        for j, (a, b, doubt) in enumerate(pauses, 1):
-            cost[i, j] = min(cost[i, j - 1], cost[i - 1, j - 1] + abs((a + b) / 2 - g) - .5 * (b - a) + doubt)
-    chosen, j = [], len(pauses)
-    for i in range(len(guess), 0, -1):
-        while cost[i, j] == cost[i, j - 1]:
-            j -= 1
-        j -= 1
-        chosen.insert(0, pauses[j])
+    # length of the text, counting only the time spent speaking. If there was no
+    # pause there, the text alone decides.
+    silent = np.zeros(len(voice), bool)
+    for a, b, _ in pauses:
+        silent[int(a * sound.RATE):int(b * sound.RATE)] = True
+    silent[:int(first * sound.RATE)] = silent[int(last * sound.RATE):] = True
+    spoken = np.cumsum(~silent) / sound.RATE
+    guess = np.cumsum(weights)[:-1] / weights.sum() * spoken[-1]
+    moments = np.searchsorted(spoken, guess) / sound.RATE
+    pauses = sorted(pauses + [(m, m, .4) for m in moments])
+    when = [0.] + [spoken[min(len(spoken) - 1, int(a * sound.RATE))] for a, _, _ in pauses] + [spoken[-1]]
+    expected = weights / weights.sum() * spoken[-1]
+    best = {0: (0., [])}                                         # pause where the phrases so far end: (cost, pauses chosen)
+    for i, length in enumerate(expected):
+        last_one, after = i == len(expected) - 1, {}
+        for k, (cost, chosen) in best.items():
+            for j in [len(when) - 1] if last_one else range(k + 1, len(when) - 1):
+                here = cost + 5 * max(0, .5 * length - (when[j] - when[k]))      # nobody says a phrase twice as fast as the others
+                if not last_one:
+                    start, end, doubt = pauses[j - 1]
+                    here += abs(when[j] - guess[i]) - .5 * (end - start) + doubt
+                if here < after.get(j, (np.inf,))[0]:
+                    after[j] = here, chosen + [j - 1]
+        best = after
+    chosen = [pauses[j] for j in min(best.values())[1][:-1]]
+    if cues:
+        chosen = [(c, c) for c in cues[1:]]
     out = []
     for phrase, start, end in zip(phrases, [first] + [p[1] for p in chosen], [p[0] for p in chosen] + [last]):
         groups = cut_evenly(phrase)
@@ -300,6 +319,8 @@ def main(args):
     voice_folder = args.voice or folder / "voice"
     small_map = SmallMap(read_replay((args.montage.parent / video["replay"]).resolve())) if "replay" in video else None
     clips, now, words, voices = video["clips"], 0., [], {}
+    cues = voice_folder / "cues.json"                            # when the pauses are not enough: {"06a": [seconds where each phrase starts]}
+    cues = json.loads(cues.read_text(encoding="utf-8")) if cues.exists() else {}
     for clip in clips:
         clip["length"] = round(clip["length"] * FPS) / FPS
         clip["start"], now = now, now + clip["length"]
@@ -308,7 +329,7 @@ def main(args):
             if not file:
                 raise SystemExit(f"No recording {line}.* in {voice_folder}")
             voices[line] = sound.read(file)
-            groups, end = subtitles(video["lines"][line], voices[line])
+            groups, end = subtitles(video["lines"][line], voices[line], cues.get(line))
             times = [clip["start"] + at + s for s, _ in groups] + [clip["start"] + at + end + .15]
             words += [(times[i], times[i + 1], text) for i, (_, text) in enumerate(groups)]
             if clip["start"] + at + end > now + .02 and not args.at:

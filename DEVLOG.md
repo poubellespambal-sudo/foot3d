@@ -79,3 +79,10 @@ The editor can now propagate a manual calibration through a moving shot. The bro
 - New camera: behind the team that attacks. In a portrait picture the length of the pitch goes up the screen, so players are twice as large as with the broadcast camera and passes forward go up.
 - `montage.py` edits the video from a list of clips. Each clip has its own clock, starting at zero: lengthening one moves the rest, and nothing gets out of step. The subtitles look for the pauses in the voice and match them with the punctuation, so another recording can replace the first one.
 - Next: record the real voice, publish, then start the next action.
+
+## 2026-12-24 — A man's voice, and an ending that loops
+
+- The temporary voice is now Supertonic 3 (voice M3). It reads spelling, not phonetics, so a few names are written the way they sound. A speech recogniser checked the words, line by line.
+- The subtitles compared the pauses with the length of the text over the whole recording. A voice that starts fast broke that. They now count only the time spent speaking, and never make a phrase twice as fast as the others.
+- The video ends on the picture it starts with, just before the strike. When it plays again, the shot simply continues.
+- Next: publish, then start the next action.
