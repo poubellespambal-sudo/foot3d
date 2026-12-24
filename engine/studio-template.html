@@ -57,7 +57,8 @@ footer{padding-bottom:12px;letter-spacing:.7px;font-size:10px}
 </section>
 <footer><span>Glisse le joueur pour le faire pivoter</span><span>25 modèles 3D · Proportions estimées</span></footer>
 </main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="vendor/three.js"></script>
+<script src="assets/players.js"></script>
 <script>
 {
 /* include: primitives.js */
@@ -65,15 +66,19 @@ footer{padding-bottom:12px;letter-spacing:.7px;font-size:10px}
 if(!window.THREE) throw new Error('Three.js indisponible');
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.outputEncoding=THREE.sRGBEncoding;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=.81;
+renderer.toneMapping=THREE.NeutralToneMapping;
+renderer.toneMappingExposure=1;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFShadowMap;
+quality=QUALITY.ultra;
 const ANISO=renderer.capabilities.getMaxAnisotropy();
 stage.append(renderer.domElement);
 /* include: contact-shadow.js */
 /* include: squads.js */
 /* include: portrait.js */
-/* include: hair.js */
+/* include: assets.js */
+/* include: kit.js */
+/* include: environment.js */
 /* include: athlete.js */
 /* include: tracks.js */
 /* include: motion.js */

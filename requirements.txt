@@ -9,3 +9,6 @@ matplotlib>=3.8    # quick 2D plots (radar view, debugging)
 # Video export (engine/export_video.py)
 playwright>=1.45      # drives a hidden Chromium that renders the 3D page
 imageio-ffmpeg>=0.5   # ships an ffmpeg binary, used to encode the MP4
+
+# Final render (render/render.py), with Blender installed separately
+pillow>=10            # halo, sharpening and size of the finished pictures

@@ -1,5 +1,5 @@
 function buildTracks(data) {
-  const players = new Map();          // id -> { team, samples: [{t, x, y, phase}] }
+  const players = new Map();          // id -> { team, samples: [{t, x, y}] }
   const ball = [];                    // [{t, x, y, z}]
   for (const f of data.frames) {
     ball.push({ t: f.t, x: f.ball[0], y: f.ball[1], z: f.ball[2] || 0 });
@@ -12,15 +12,6 @@ function buildTracks(data) {
   ball.sort(byT);
   players.forEach(p => {
     p.samples.sort(byT);
-    // Integrate cadence once. A seek or slow motion must give the same pose.
-    let phase = 0;
-    p.samples.forEach((s, i) => {
-      if (i) {
-        const a = p.samples[i-1], dt = s.t-a.t;
-        if (dt > 0) phase += dt*cadence(Math.hypot(s.x-a.x,s.y-a.y)/dt);
-      }
-      s.phase = phase;
-    });
   });
   const duration = data.frames.reduce((m, f) => Math.max(m, f.t), 0);
   return { players, ball, duration };

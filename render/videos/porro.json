@@ -1,0 +1,136 @@
+{
+  "replay": "../../data/france-espagne-porro.json",
+  "offset": 0,
+  "shots": [
+    {
+      "name": "01-frappe",
+      "camera": "strike", "subject": "A12", "quality": "balanced", "from": 0, "part": [0.32, 1.48]
+    },
+    {
+      "name": "04-mbappe",
+      "camera": {"follow": "H10", "offset": [7.5, -5.5, 1.6], "fov": 38}, "subject": "H10", "aperture": 4, "quality": "high",
+      "from": 3, "stops": [{"at": 3, "hold": 4}]
+    },
+    {
+      "name": "05-construction",
+      "camera": {"follow": "ball", "offset": [-30, 0, 20], "fov": 46, "smooth": 0.6}, "quality": "fast",
+      "from": 0, "to": 19, "speed": 2
+    },
+    {
+      "name": "06-six-passes",
+      "camera": [{"pos": [29, -14, 52], "look": [29, 29, 0], "fov": 50}], "quality": "high",
+      "from": 15.5, "stops": [{"at": 15.5, "hold": 8}],
+      "annotations": [
+        {"draw": "arrow", "path": {"of": "ball", "between": [0.96, 1.8]}, "color": "orange", "start": 0.58, "appear": 0.35},
+        {"draw": "arrow", "path": {"of": "ball", "between": [1.8, 3.32]}, "color": "white", "dashed": true, "start": 0.95, "appear": 0.15},
+        {"draw": "arrow", "path": {"of": "ball", "between": [3.32, 4.84]}, "color": "orange", "start": 1.14, "appear": 0.35},
+        {"draw": "arrow", "path": {"of": "ball", "between": [4.84, 6.18]}, "color": "white", "dashed": true, "start": 1.62, "appear": 0.15},
+        {"draw": "arrow", "path": {"of": "ball", "between": [6.18, 8.16]}, "color": "orange", "start": 1.86, "appear": 0.4},
+        {"draw": "arrow", "path": {"of": "ball", "between": [8.16, 12.16]}, "color": "white", "dashed": true, "start": 2.12, "appear": 0.2},
+        {"draw": "arrow", "path": {"of": "ball", "between": [12.16, 12.92]}, "color": "orange", "start": 2.28, "appear": 0.3},
+        {"draw": "arrow", "path": {"of": "ball", "between": [13.38, 14.08]}, "color": "orange", "start": 2.70, "appear": 0.3},
+        {"draw": "arrow", "path": {"of": "ball", "between": [14.18, 15.52]}, "color": "orange", "start": 3.25, "appear": 0.5},
+        {"draw": "ring", "player": "A14", "color": "yellow", "start": 3.7, "label": "Laporte"}
+      ]
+    },
+    {
+      "name": "07-option-ignoree",
+      "camera": [{"pos": [29.5, 20.5, 3.2], "look": [36.6, 28, 0.1], "fov": 42}], "subject": "A12", "aperture": 5.6, "quality": "high",
+      "from": 14.1, "stops": [{"at": 14.1, "hold": 5}],
+      "annotations": [
+        {"draw": "ring", "player": "A12", "color": "yellow", "start": 0.1, "label": "Porro"},
+        {"draw": "arrow", "from": "A12", "to": [47, 33], "color": "green", "dashed": true, "start": 0.7, "appear": 0.5, "label": "option ignorée"},
+        {"draw": "arrow", "from": "A12", "to": [30, 30.5], "color": "orange", "start": 1.6, "appear": 0.4}
+      ]
+    },
+    {
+      "name": "08a-pressing",
+      "camera": {"follow": ["H20", "A12"], "offset": [13, -15, 6], "fov": 36}, "quality": "fast",
+      "from": 9.2, "to": 14.6,
+      "annotations": [
+        {"draw": "ring", "player": "H20", "color": "red", "start": 1.6, "end": 3.6, "label": "Doué 26 km/h"},
+        {"draw": "ring", "player": "H7", "color": "red", "start": 3.7, "label": "Dembélé"}
+      ]
+    },
+    {
+      "name": "08b-courses",
+      "camera": [{"pos": [-2, 35, 92], "look": [30, 35, 0], "fov": 62}], "quality": "high",
+      "from": 19, "stops": [{"at": 19, "hold": 5}],
+      "annotations": [
+        {"draw": "arrow", "path": {"of": "H20", "between": [0, 19]}, "color": "red", "start": 0.1, "appear": 1.6},
+        {"draw": "arrow", "path": {"of": "H6", "between": [0, 19]}, "color": "red", "start": 0.2, "appear": 1.6},
+        {"draw": "arrow", "path": {"of": "H7", "between": [0, 19]}, "color": "red", "start": 0.3, "appear": 1.6},
+        {"draw": "arrow", "path": {"of": "H10", "between": [0, 19]}, "color": "red", "start": 0.4, "appear": 1.6},
+        {"draw": "arrow", "path": {"of": "H11", "between": [0, 19]}, "color": "red", "start": 0.5, "appear": 1.6}
+      ]
+    },
+    {
+      "name": "08c-une-passe",
+      "camera": [{"pos": [2, 42.5, 36], "look": [46, 41, 0], "fov": 57}], "quality": "fast",
+      "from": 19, "to": 21.8, "stops": [{"at": 21.8, "hold": 3}],
+      "annotations": [
+        {"draw": "arrow", "path": {"of": "ball", "between": [19.04, 20.84]}, "color": "white", "start": 0.1, "appear": 1.7},
+        {"draw": "ring", "player": "A10", "color": "yellow", "start": 1.7, "label": "Olmo"},
+        {"draw": "ring", "player": "H7", "color": "red", "start": 2.8},
+        {"draw": "ring", "player": "H10", "color": "red", "start": 2.9},
+        {"draw": "ring", "player": "H6", "color": "red", "start": 3.0},
+        {"draw": "ring", "player": "H11", "color": "red", "start": 3.1},
+        {"draw": "ring", "player": "H20", "color": "red", "start": 3.2}
+      ]
+    },
+    {
+      "name": "08d-remontee",
+      "camera": {"follow": "ball", "offset": [-30, 0, 20], "fov": 46, "smooth": 0.3}, "quality": "fast",
+      "from": 21.8, "to": 38.2, "speed": 5
+    },
+    {
+      "name": "09-tchouameni",
+      "camera": "field", "subject": "H8", "quality": "balanced",
+      "from": 40.5, "to": 42.9, "stops": [{"at": 42.9, "hold": 3}],
+      "annotations": [
+        {"draw": "ring", "player": "H8", "color": "red", "start": 0.8, "label": "{speed} km/h"}
+      ]
+    },
+    {
+      "name": "10-alignement",
+      "camera": [{"pos": [87, -24, 30], "look": [87.4, 24.5, 0], "fov": 53}], "quality": "high",
+      "from": 42.9, "stops": [{"at": 42.9, "hold": 11}],
+      "annotations": [
+        {"draw": "line", "players": ["H5", "H4", "H26", "H3"], "color": "red", "start": 0.2, "end": 5.95, "appear": 0.8},
+        {"draw": "measure", "from": ["H5", "H26", "H4", "H3"], "to": "goal", "y": 18, "color": "red", "start": 1.2, "end": 5.95, "appear": 0.6},
+        {"draw": "line", "players": ["H8", "H6"], "color": "orange", "start": 3, "end": 5.95, "appear": 0.6},
+        {"draw": "measure", "from": ["H8", "H6"], "to": ["H5", "H26", "H4", "H3"], "y": 22, "color": "orange", "start": 4.95, "end": 5.95, "appear": 0.4},
+        {"draw": "zone", "players": ["H5", "H26", "H4", "H3", "H8", "H6"], "color": "orange", "start": 6, "end": 8.2, "appear": 0.6},
+        {"draw": "ring", "player": "H20", "color": "red", "start": 8.4},
+        {"draw": "ring", "player": "H6", "color": "red", "start": 8.6},
+        {"draw": "ring", "player": "A12", "color": "yellow", "start": 8.8, "label": "Porro"}
+      ]
+    },
+    {
+      "name": "13-porro-file",
+      "camera": [
+        {"time": 3, "pos": [67, 7, 5], "look": [79, 16.5, 0.6], "fov": 40},
+        {"time": 5.6, "pos": [68.5, 10, 5.5], "look": [86.5, 21.7, 0.6], "fov": 40}
+      ],
+      "quality": "fast",
+      "from": 42.9, "to": 46.1, "stops": [{"at": 43.3, "hold": 2.6}, {"at": 46.1, "hold": 3}],
+      "annotations": [
+        {"draw": "ring", "player": "A12", "color": "yellow", "start": 0, "label": "Porro"},
+        {"draw": "measure", "from": "A12", "to": "H6", "color": "red", "start": 1.8, "appear": 0.3, "below": true},
+        {"draw": "measure", "from": "A12", "to": "H20", "color": "red", "start": 2.1, "end": 3.2, "appear": 0.3, "below": true},
+        {"draw": "ring", "player": "H20", "color": "red", "start": 3.3, "label": "Doué {speed} km/h"},
+        {"draw": "ring", "player": "H6", "color": "red", "start": 4.2, "label": "Koné {speed} km/h"}
+      ]
+    },
+    {
+      "name": "14-but",
+      "camera": [{"pos": [86, 16, 3.2], "look": [98.5, 30, 0.7], "fov": 44}], "quality": "fast",
+      "from": 46.3, "to": 47.7, "speed": 0.8
+    },
+    {
+      "name": "15-doue",
+      "camera": [{"pos": [76.5, 14.7, 1.9], "look": [87, 22.6, 0.7], "fov": 42}], "subject": "H20", "aperture": 5.6, "quality": "fast",
+      "from": 46, "to": 46.65, "speed": 0.3
+    }
+  ]
+}

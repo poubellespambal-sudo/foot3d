@@ -1,16 +1,16 @@
 // Neutral stance at the centre spot, on the very same rig used in play.
-function studioPose(a,angle) {
-  a.root.position.set(0,0,0);
-  a.root.rotation.y=angle;
-  a.hips.position.set(0,.946,0);
-  for (const bone of [a.hips,a.body,a.head]) bone.rotation.set(0,0,0);
-  a.legs.forEach((leg,i)=>{
-    const s=i*2-1;
-    placeLeg(leg,.045*s,.946-ART.ankleHeight,.095*s,0);
-    leg.contact.position.set(.182*s,.017,.065+.045*s);
-    leg.contact.visible=true;
-    leg.contact.material.opacity=.92;
-    a.arms[i].upper.rotation.set(.16,0,.24*s);
-    a.arms[i].elbow.rotation.x=-.28;
-  });
+function studioPose(a, angle, t = 0) {
+  if (!a.legLength) a.legLength = [a.rest.thigh_l.distanceTo(a.rest.calf_l), a.rest.calf_l.distanceTo(a.rest.foot_l)];
+  a.root.position.set(0, 0, 0); a.root.rotation.set(0, angle, 0);
+  POSE.q = POSE.q || new Float32Array(BODY.bones.length * 4);
+  POSE.q.fill(0); POSE.h[0] = POSE.h[1] = POSE.h[2] = POSE.w = 0;
+  addClip('idle', .2 + t * .19, 1);
+  BODY.bones.forEach(([name], i) => a.bones[name].quaternion.fromArray(POSE.q, 4 * i).normalize());
+  a.bones.pelvis.position.set(...POSE.h);
+  // Chest up, head level.
+  for (const b of ['neck_01', 'head']) a.bones[b].quaternion.slerp(new THREE.Quaternion(), .85);
+  const breath = Math.sin(t * 2.2) * .01;
+  turn(a.bones.spine_01, -.05); turn(a.bones.spine_03, breath); turn(a.bones.neck_01, -breath);
+  a.bones.pelvis.position.y -= lowestSole(a);
+  a.wind.x = .05; a.blob.material.opacity = .5; a.blob.position.set(0, .017, 0);
 }

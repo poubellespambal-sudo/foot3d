@@ -8,7 +8,7 @@ const PRESETS = {
       look:new THREE.Vector3(0,target,0),fov:close?26:34};
   },
   // Broadcast camera: high in the main stand at the halfway line, it pans to follow the ball.
-  tv: () => ({ pos: new THREE.Vector3(R.ballPos.x * 0.4, 25, W / 2 + 27), look: new THREE.Vector3(R.ballPos.x * 0.98, 0, R.ballPos.z * 0.83 - 2), fov: camera.aspect < 1 ? 50 : 29 }),
+  tv: () => ({ pos: new THREE.Vector3(R.ballPos.x * 0.4, 25, W / 2 + 27), look: new THREE.Vector3(R.ballPos.x * 0.98, 0, R.ballPos.z * 0.83 - 2), fov: camera.aspect < 1 ? 39 : 25 }),
   // Behind the ball, low, looking towards the goal being attacked.
   follow: () => {
     const d = R.attackDir, b = R.ballPos;
@@ -46,9 +46,6 @@ function updateCamera(dt) {
   firstFrame = false;
   camPos.lerp(p.pos, k); camLook.lerp(p.look, k);
   camFov += (p.fov - camFov) * k;
-  const high = Math.max(0,camPos.y-28);
-  R.scene.fog.near = 48+high;
-  R.scene.fog.far = 182+high;
   camera.position.copy(camPos);
   camera.fov = camFov;
   camera.updateProjectionMatrix();
@@ -57,11 +54,16 @@ function updateCamera(dt) {
   const scale = clamp(camPos.distanceTo(R.ballPos)/30,1,2.1);
   R.ball.scale.setScalar(scale);
   R.ball.position.y = R.ballPos.y+R.BR*(scale-1);
-  R.blades.visible = camPos.y < 3.2;
+  // The 3D grass follows the low cameras, a few metres in front of them.
+  R.blades.mesh.visible = quality.blades > 0 && camPos.y < 3.2 && camMode !== 'model';
+  const ahead = Math.min(CARPET*.36, Math.hypot(camLook.x-camPos.x, camLook.z-camPos.z)), way = Math.atan2(camLook.x-camPos.x, camLook.z-camPos.z);
+  R.blades.centre.set(camPos.x+Math.sin(way)*ahead, camPos.z+Math.cos(way)*ahead);
+  const zoom = Math.tan(camFov*DEG/2);
   R.actors.forEach(a => {
     const p=a.root.position;
-    const distance2=(p.x-camPos.x)**2+(p.y+1.7-camPos.y)**2+(p.z-camPos.z)**2;
-    a.setDetail(camMode==='model' || distance2<100);
+    // Apparent size decides how many triangles are worth drawing.
+    const far = Math.hypot(p.x-camPos.x, p.y+1-camPos.y, p.z-camPos.z)*zoom;
+    a.setDetail(camMode==='model' || far<4.2 ? 0 : far<24 ? 1 : 2);
     if (!a.tag.visible) return;
     sizeLabel(a.tag,.61);
     a.tag.center.y = camMode==='top' ? -.3 : .5;
@@ -69,4 +71,17 @@ function updateCamera(dt) {
   const gk = R.actors.get(R.gkId);
   if (gk && camMode!=='model') gk.root.visible = camMode !== 'gk';          // don't see the inside of his head
   return camPos.distanceToSquared(p.pos)>.00001 || camLook.distanceToSquared(p.look)>.00001 || Math.abs(camFov-p.fov)>.002;
+}
+
+// Focus and blur for each camera. The broadcast lens keeps nearly everything sharp.
+function lensBlur() {
+  const d = camPos.distanceTo(camLook), ball = camPos.distanceTo(R.ballPos);
+  switch (camMode) {
+    case 'field': return {focus: d, aperture: .021, max: .013};
+    case 'model': return {focus: d, aperture: .02, max: .012};
+    case 'follow': return {focus: ball, aperture: .007, max: .0045};
+    case 'gk': return {focus: ball, aperture: .004, max: .0035};
+    case 'tv': return {focus: ball, aperture: .0016, max: .001};
+    default: return {focus: d, aperture: 0, max: 0};
+  }
 }

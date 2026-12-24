@@ -24,7 +24,7 @@ from pathlib import Path
 import imageio_ffmpeg
 from playwright.sync_api import sync_playwright
 
-from build import SAMPLE, build
+from build import SAMPLE, build, offline_argument
 
 # The 9:16 stage is 450x800 CSS pixels; a device scale of 2.4 gives 1080x1920.
 STAGE_W, STAGE_H, SCALE = 450, 800, 2.4
@@ -38,8 +38,9 @@ main {{ padding: 0 !important; }}
 
 
 def export(replay, output, camera="tv", fps=30, subject=None, annotations=True,
-           numbers=True, intro=0.5, outro=1.5, offline=None):
-    page_html = build(replay, offline)
+           numbers=True, intro=0.5, outro=1.5, offline=False, quality="ultra"):
+    # The temporary page holds everything: the engine, three.js and the player models.
+    page_html = build(replay, offline=True, fonts=not offline)
     with tempfile.TemporaryDirectory() as tmp:
         page_path = Path(tmp) / "replay.html"
         page_path.write_text(page_html, encoding="utf-8")
@@ -58,7 +59,7 @@ def export(replay, output, camera="tv", fps=30, subject=None, annotations=True,
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(page_path.as_uri())
-            page.wait_for_function("window.foot3d && !document.getElementById('loading')", timeout=60_000)
+            page.wait_for_function("window.foot3d && !document.getElementById('loading')", timeout=120_000)
             if errors:
                 raise RuntimeError(f"The engine page failed: {errors[0]}")
             # Set the view like a user would, by clicking the page's own buttons.
@@ -71,7 +72,7 @@ def export(replay, output, camera="tv", fps=30, subject=None, annotations=True,
             if subject:
                 page.select_option("#subject", subject)
             page.add_style_tag(content=EXPORT_CSS)
-            page.evaluate("foot3d.startExport(); foot3d.seek(0)")
+            page.evaluate("foot3d.setQuality('" + quality + "'); foot3d.startExport(); foot3d.seek(0)")
 
             stage = page.locator("#stage")
             dt = 1 / fps
@@ -82,8 +83,8 @@ def export(replay, output, camera="tv", fps=30, subject=None, annotations=True,
                 # look the same whatever the speed of the computer.
                 ffmpeg.stdin.write(stage.screenshot(animations="disabled"))
 
-            # Let the camera glide into place before the first exported frame.
-            for _ in range(3 * fps):
+            # seek() put the camera in place; two frames warm up the graphics card.
+            for _ in range(2):
                 page.evaluate(f"foot3d.step({dt})")
             for _ in range(round(intro * fps)):
                 frame()
@@ -112,9 +113,11 @@ if __name__ == "__main__":
     parser.add_argument("--fps", type=int, default=30)
     parser.add_argument("--no-annotations", action="store_true")
     parser.add_argument("--no-numbers", action="store_true")
-    parser.add_argument("--offline", type=Path, help="Local three@0.128.0 package (no Internet)")
+    parser.add_argument("--quality", default="ultra", choices=["low", "medium", "high", "ultra"],
+                        help="Lower it for a quick draft on a computer without a graphics card")
+    offline_argument(parser)
     args = parser.parse_args()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     export(args.replay, args.output, args.camera, args.fps, args.subject,
-           not args.no_annotations, not args.no_numbers, offline=args.offline)
+           not args.no_annotations, not args.no_numbers, offline=bool(args.offline), quality=args.quality)
     print(f"{args.output} written")

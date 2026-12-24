@@ -10,21 +10,22 @@ foot3d takes a short broadcast clip of a football action, works out where every 
 
 ## Run the replay
 
-Open `engine/index.html` in Chrome, Edge or Firefox (WebGL on). The page loads three.js r128 from the Internet. No server and no Python are needed to watch an action.
+Open `engine/index.html` in Chrome, Edge or Firefox (WebGL on). Keep the whole folder: the page loads `engine/vendor/three.js` and `engine/assets/players.js`. No server, no Python and no Internet are needed to watch an action.
 
 - **Space** plays or pauses. Drag the slider to replay a moment.
 - **1 to 5** switch between the broadcast, ball, top, goalkeeper and field-level cameras.
 - **Terrain** (field camera) follows the player picked in the list. On the example, follow H11 around 5.8 s, then H9 around 6.4 s. Speed 0.25× helps to inspect a strike.
 - **A** hides annotations and visual aids. **V** switches to the 9:16 framing. Shirt numbers stay printed when the floating labels are hidden.
+- **Qualité** sets the graphics level. *Auto* starts from what the graphics card can probably do, and steps down if the replay is not smooth. Use *Ultra* for screenshots on a good card.
 - **Ouvrir un replay.json** loads another local action in the format below.
 
-The engine replays recorded positions. Running, footwork and kicking motions are visual estimates; the data still drives where each player is.
+The engine replays recorded positions. Running comes from motion capture, kicks and dives are posed by hand; both are visual estimates and the data still drives where each player is.
 
 ## Build an action by hand: the editor
 
-Open `editor/index.html` in Chrome, Edge or Firefox. The original formation remains available. Under **Nouveau**, choose **19′** for Cucurella’s cross and the Digne–Yamal duel, **21′** for Oyarzabal’s penalty, or **57′** for Porro’s one-two with Olmo. The menu shows the running match clock. Press **Voir en 3D**, then **Lecture**. Open **Modèles 3D** to inspect an actor. JSON exports retain the editable keys.
+Open `editor/index.html` in Chrome, Edge or Firefox. The original formation remains available. Under **Nouveau**, choose **19′** for Cucurella’s cross and the Digne–Yamal duel, **21′** for Oyarzabal’s penalty, or **57′** for Porro’s goal, from Laporte’s first pass to the net (49 s). The menu shows the running match clock. Press **Voir en 3D**, then **Lecture**. Open **Modèles 3D** to inspect an actor. JSON exports retain the editable keys.
 
-These are manually staged excerpts, with estimated positions, ball heights and movements outside the broadcast frame. The video offsets (74, 134, 381 seconds) refer to the supplied highlights only. Load the same file locally to compare. Neither the footage nor tracking data from a provider ships with the project. Verify distances against calibrated frames before quoting them.
+The first two are manually staged excerpts, with estimated positions, ball heights and movements outside the broadcast frame. For the third, the camera was solved on the lines of the pitch and the players measured five times per second: 0.3 to 0.6 m of error, except for players outside the frame, who are estimated (listed at the top of `editor/porro.js`). The video offsets (74, 134, 343 seconds) refer to the supplied highlights only. Load the same file locally to compare. Neither the footage nor tracking data from a provider ships with the project. Verify distances against calibrated frames before quoting them.
 
 ### Player studio
 
@@ -35,8 +36,8 @@ After editing `engine/src/`, regenerate all three pages with `python engine/buil
 Build the standalone gallery and an editor that starts with the Porro action on first launch. A saved project takes priority.
 
 ```sh
-python engine/build.py --studio --offline node_modules/three -o Foot3D-Effectifs.html
-python editor/build.py --offline node_modules/three --action porro -o Foot3D-Editeur.html
+python engine/build.py --studio --offline -o Foot3D-Effectifs.html
+python editor/build.py --offline --action porro -o Foot3D-Editeur.html
 node tests/studio.cjs Foot3D-Effectifs.html
 node tests/france-espagne.cjs Foot3D-Editeur.html
 ```
@@ -57,16 +58,16 @@ You only place *keys*. Players follow cubic Hermite splines between keys. New pr
 
 The `editor` block includes the keys, video offset, calibration landmarks and automatic camera samples. Reopen the JSON and load the same source media at the same resolution to recover the overlay. Media stays local. Older JSON files that omitted the calibration still open, but missing points must be placed again.
 
-Rebuild the page after changing `editor/template.html` or the engine: `python editor/build.py` (add `--offline node_modules/three` for a standalone file; test it with `node tests/editor.cjs <file>`).
+Rebuild the page after changing `editor/template.html` or the engine: `python editor/build.py` (add `--offline` for a standalone file; test it with `node tests/editor.cjs <file>`).
 
 Rebuild after editing the camera scripts as well. Run the tests with Node and Playwright. The camera test generates a synthetic video and needs FFmpeg with libvpx on the PATH or its executable path in the `FFMPEG` environment variable. Use a disposable output directory for the exported sample.
 
 ```sh
-python editor/build.py --offline node_modules/three -o Foot3D-Editor.html
+python editor/build.py --offline -o Foot3D-Editor.html
 node tests/editor.cjs Foot3D-Editor.html
 node tests/camera.cjs Foot3D-Editor.html
 node tests/roundtrip.cjs Foot3D-Editor.html roundtrip.json
-python engine/build.py roundtrip.json --offline node_modules/three -o roundtrip.html
+python engine/build.py roundtrip.json --offline -o roundtrip.html
 node tests/viewer.cjs roundtrip.html
 ```
 
@@ -86,7 +87,17 @@ python engine/export_video.py                                   # example action
 python engine/export_video.py data/my_action.json -o videos/my_action.mp4 --camera field --subject H9
 ```
 
-Options: `--camera tv|follow|top|gk|field`, `--subject` (player for the field camera), `--fps`, `--no-annotations`, `--no-numbers`. Expect a few minutes for a 15-second clip: each frame is rendered and captured one by one, so the result stays smooth on any computer.
+Options: `--quality low|medium|high|ultra`, `--camera tv|follow|top|gk|field`, `--subject` (player for the field camera), `--fps`, `--no-annotations`, `--no-numbers`. The export uses the *Ultra* quality. With a graphics card, expect a few minutes for a 15-second clip; without one, expect most of an hour, or use `--quality low` for a draft. Each frame is rendered and captured one by one, so the result stays smooth on any computer.
+
+### Film-quality render
+
+`render/render.py` computes the same action with Blender (real shadows, skin, hair, grass and lens blur). It takes about ten seconds per picture on four processor cores and needs no graphics card. See [render/README.md](render/README.md).
+
+```sh
+python render/render.py data/example_counter_attack.json --camera strike -o videos/strike.mp4
+python render/video.py render/videos/porro.json              # all the shots of a video, with arrows and distances
+python render/montage.py render/videos/porro-montage.json    # the edited video: voice, subtitles, figures, sound
+```
 
 ### Development
 
@@ -97,16 +108,18 @@ python engine/build.py
 python engine/build.py data/example_counter_attack.json -o demo.html
 ```
 
-To build a fully standalone file and run the Chromium tests, use Node.js and npm. `--offline` embeds three.js and its licence, and uses system fonts.
+To build a fully standalone file and run the Chromium tests, use Node.js and npm. `--offline` embeds three.js and the player models (about 9 MB), and uses system fonts.
 
 ```sh
-npm install --no-save --package-lock=false three@0.128.0 playwright
+npm install --no-save --package-lock=false playwright
 npx playwright install chromium
-python engine/build.py --offline node_modules/three -o Foot3D-Replay.html
+python engine/build.py --offline -o Foot3D-Replay.html
 node tests/viewer.cjs Foot3D-Replay.html
 ```
 
 The `CHROMIUM` environment variable can point to a local Chromium executable. The tests use the bundled counter-attack.
+
+Characters come from MakeHuman (CC0) and running from the CMU motion-capture database: see [engine/assets/README.md](engine/assets/README.md) for the sources and licences.
 
 See also [ARCHITECTURE.md](ARCHITECTURE.md) (how the engine is organised) and [TODO.md](TODO.md) (known issues).
 
@@ -159,7 +172,7 @@ Each phase ends with a concrete result you can see.
 - [x] Click to place the 22 players and the ball at a few key moments (with a 4-point calibration to click players' feet on the video)
 - [x] Export to `replay.json`, with a 3D preview in the editor
 - [x] Rebuild Porro’s final combination with Olmo and the finish
-- [ ] Reconstruct and verify the preceding possession separately
+- [x] Reconstruct and verify the preceding possession separately
 - [ ] Produce and publish the first 3 videos
 
 **Done when:** a real action goes from clip to published video in under 2 hours.
