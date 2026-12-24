@@ -85,4 +85,5 @@ The editor can now propagate a manual calibration through a moving shot. The bro
 - The temporary voice is now Supertonic 3 (voice M3). It reads spelling, not phonetics, so a few names are written the way they sound. A speech recogniser checked the words, line by line.
 - The subtitles compared the pauses with the length of the text over the whole recording. A voice that starts fast broke that. They now count only the time spent speaking, and never make a phrase twice as fast as the others.
 - The video ends on the picture it starts with, just before the strike. When it plays again, the shot simply continues.
+- The voice still sounded chopped. Three causes: very short sentences, each followed by a pause of 0.4 to 0.5 s; one sentence recorded in two halves; an uneven pace. The text now links its sentences, a recording covers a whole idea even when the picture changes, and each one was made six times to keep the steadiest.
 - Next: publish, then start the next action.

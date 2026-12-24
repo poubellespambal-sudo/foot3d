@@ -21,16 +21,16 @@
       "camera": [{"pos": [29, -14, 52], "look": [29, 29, 0], "fov": 50}], "quality": "high",
       "from": 15.5, "stops": [{"at": 15.5, "hold": 8}],
       "annotations": [
-        {"draw": "arrow", "path": {"of": "ball", "between": [0.96, 1.8]}, "color": "orange", "start": 0.50, "appear": 0.35},
-        {"draw": "arrow", "path": {"of": "ball", "between": [1.8, 3.32]}, "color": "white", "dashed": true, "start": 0.85, "appear": 0.15},
-        {"draw": "arrow", "path": {"of": "ball", "between": [3.32, 4.84]}, "color": "orange", "start": 1.02, "appear": 0.35},
-        {"draw": "arrow", "path": {"of": "ball", "between": [4.84, 6.18]}, "color": "white", "dashed": true, "start": 1.50, "appear": 0.15},
-        {"draw": "arrow", "path": {"of": "ball", "between": [6.18, 8.16]}, "color": "orange", "start": 1.72, "appear": 0.4},
-        {"draw": "arrow", "path": {"of": "ball", "between": [8.16, 12.16]}, "color": "white", "dashed": true, "start": 1.98, "appear": 0.2},
-        {"draw": "arrow", "path": {"of": "ball", "between": [12.16, 12.92]}, "color": "orange", "start": 2.08, "appear": 0.3},
-        {"draw": "arrow", "path": {"of": "ball", "between": [13.38, 14.08]}, "color": "orange", "start": 2.50, "appear": 0.3},
-        {"draw": "arrow", "path": {"of": "ball", "between": [14.18, 15.52]}, "color": "orange", "start": 2.80, "appear": 0.5},
-        {"draw": "ring", "player": "A14", "color": "yellow", "start": 3.2, "label": "Laporte"}
+        {"draw": "arrow", "path": {"of": "ball", "between": [0.96, 1.8]}, "color": "orange", "start": 0.58, "appear": 0.35},
+        {"draw": "arrow", "path": {"of": "ball", "between": [1.8, 3.32]}, "color": "white", "dashed": true, "start": 0.95, "appear": 0.15},
+        {"draw": "arrow", "path": {"of": "ball", "between": [3.32, 4.84]}, "color": "orange", "start": 1.14, "appear": 0.35},
+        {"draw": "arrow", "path": {"of": "ball", "between": [4.84, 6.18]}, "color": "white", "dashed": true, "start": 1.62, "appear": 0.15},
+        {"draw": "arrow", "path": {"of": "ball", "between": [6.18, 8.16]}, "color": "orange", "start": 1.86, "appear": 0.4},
+        {"draw": "arrow", "path": {"of": "ball", "between": [8.16, 12.16]}, "color": "white", "dashed": true, "start": 2.12, "appear": 0.2},
+        {"draw": "arrow", "path": {"of": "ball", "between": [12.16, 12.92]}, "color": "orange", "start": 2.28, "appear": 0.3},
+        {"draw": "arrow", "path": {"of": "ball", "between": [13.38, 14.08]}, "color": "orange", "start": 2.70, "appear": 0.3},
+        {"draw": "arrow", "path": {"of": "ball", "between": [14.18, 15.52]}, "color": "orange", "start": 3.25, "appear": 0.5},
+        {"draw": "ring", "player": "A14", "color": "yellow", "start": 3.7, "label": "Laporte"}
       ]
     },
     {
@@ -96,11 +96,11 @@
       "camera": [{"pos": [87, -24, 30], "look": [87.4, 24.5, 0], "fov": 53}], "quality": "high",
       "from": 42.9, "stops": [{"at": 42.9, "hold": 11}],
       "annotations": [
-        {"draw": "line", "players": ["H5", "H4", "H26", "H3"], "color": "red", "start": 0.2, "end": 5.5, "appear": 0.8},
-        {"draw": "measure", "from": ["H5", "H26", "H4", "H3"], "to": "goal", "y": 18, "color": "red", "start": 1.2, "end": 5.5, "appear": 0.6},
-        {"draw": "line", "players": ["H8", "H6"], "color": "orange", "start": 3, "end": 5.5, "appear": 0.6},
-        {"draw": "measure", "from": ["H8", "H6"], "to": ["H5", "H26", "H4", "H3"], "y": 22, "color": "orange", "start": 4.1, "end": 5.5, "appear": 0.4},
-        {"draw": "zone", "players": ["H5", "H26", "H4", "H3", "H8", "H6"], "color": "orange", "start": 5.6, "end": 8, "appear": 0.6},
+        {"draw": "line", "players": ["H5", "H4", "H26", "H3"], "color": "red", "start": 0.2, "end": 5.95, "appear": 0.8},
+        {"draw": "measure", "from": ["H5", "H26", "H4", "H3"], "to": "goal", "y": 18, "color": "red", "start": 1.2, "end": 5.95, "appear": 0.6},
+        {"draw": "line", "players": ["H8", "H6"], "color": "orange", "start": 3, "end": 5.95, "appear": 0.6},
+        {"draw": "measure", "from": ["H8", "H6"], "to": ["H5", "H26", "H4", "H3"], "y": 22, "color": "orange", "start": 4.95, "end": 5.95, "appear": 0.4},
+        {"draw": "zone", "players": ["H5", "H26", "H4", "H3", "H8", "H6"], "color": "orange", "start": 6, "end": 8.2, "appear": 0.6},
         {"draw": "ring", "player": "H20", "color": "red", "start": 8.4},
         {"draw": "ring", "player": "H6", "color": "red", "start": 8.6},
         {"draw": "ring", "player": "A12", "color": "yellow", "start": 8.8, "label": "Porro"}

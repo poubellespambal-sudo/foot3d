@@ -22,7 +22,7 @@ SPEAKERS = [f"F{i}" for i in range(1, 6)] + [f"M{i}" for i in range(1, 6)]
 # The model reads spelling, not phonetics: these words are written the way they sound.
 SPOKEN = [(r"\*", ""), (r"\b1-0\b", "un à zéro"), (r"\b58e\b", "cinquante-huitième"), (r"\b250\b", "deux cent cinquante"),
           (r"\b26\b", "vingt-six"), (r"\b19\b", "diz-neuf"), (r"\b7\b", "sept"), (r"\b6\b", "six"), (r"\b5\b", "cinq"), (r"\b2\b", "deux"),
-          (r"\bFabián\b", "Fabiane"), (r"\bMaignan\b", "Ménian")]
+          (r"\bkm/h\b", "kilomètres-heure"), (r"\bFabián\b", "Fabiane"), (r"\bMaignan\b", "Ménian")]
 
 
 def spoken(text):

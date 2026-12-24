@@ -143,7 +143,7 @@ def subtitles(text, voice, cues=None):
     for phrase, start, end in zip(phrases, [first] + [p[1] for p in chosen], [p[0] for p in chosen] + [last]):
         groups = cut_evenly(phrase)
         share = np.concatenate([[0], np.cumsum([reading_time(g) for g in groups])])
-        out += [(start + s / share[-1] * (end - start), g.rstrip(".,…:")) for s, g in zip(share, groups)]
+        out += [(start + s / share[-1] * (end - start), g.rstrip(".,…: ")) for s, g in zip(share, groups)]
     return out, last
 
 
