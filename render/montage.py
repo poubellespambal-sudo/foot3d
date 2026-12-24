@@ -52,6 +52,8 @@ def lettering(text, size, colour="white", card=None, outline=True):
 
 def paste(frame, picture, x, y, scale=1., opacity=1.):
     """Lay a transparent picture on the frame, centred on x, y."""
+    if scale < .02:        # nothing to see yet: the first picture of a "pop"
+        return
     if scale != 1:
         picture = cv2.resize(picture, None, fx=scale, fy=scale, interpolation=cv2.INTER_LINEAR)
     h, w = picture.shape[:2]
@@ -318,7 +320,7 @@ def main(args):
     def picture(i):
         time = i / FPS
         clip = next(c for c in reversed(clips) if c["start"] <= time + 1e-6)
-        t = time - clip["start"]
+        t = max(0., time - clip["start"])        # the sum of the lengths is not exact
         frame = look(frame_at(shots[clip["shot"]], clip, t), clip, t)
         information(frame, clip, t, video, small_map)
         for start, end, text in words:

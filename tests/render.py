@@ -104,6 +104,11 @@ with tempfile.TemporaryDirectory() as tmp:
     said = np.concatenate([speech(1.4), np.zeros(sound.RATE // 2), speech(.6)])        # the first phrase is slow, the pause says so
     starts = {text: start for start, text in montage.subtitles("Une passe. Et le but.", said)[0]}
     assert abs(starts["Une passe"]) < .1 and abs(starts["Et le but"] - 1.9) < .1, starts
+    empty = np.zeros((H, W, 3), np.uint8)
+    board = {"score": [[0, "0-0"], [1, "0-1"]], "score_appears": True, "texts": [{"text": "# passes", "count": 6, "at": 0, "y": 300}]}
+    for t in (0, .04, 1):
+        montage.information(empty, board, t, {"teams": ["FRA", "ESP"], "minute": "57'"}, None)
+    assert empty[200].any(), "the score shows, even on the first picture of a clip"
     for name, effect in sound.EFFECTS.items():
         assert .05 < np.abs(effect()).max() < 1.5, name
     print("edit: ok")
